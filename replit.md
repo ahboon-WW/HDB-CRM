@@ -36,6 +36,7 @@ Preferred communication style: Simple, everyday language.
 
 **Key UI Patterns:**
 - Kanban board with drag-and-drop for pipeline management
+- Calendar view with month/week/day views for task visualization
 - Dialog-based forms for creating/editing owners and tasks
 - Toast notifications for user feedback
 - Responsive design with mobile breakpoint at 768px
@@ -157,6 +158,8 @@ Defined as const enum for type safety:
 - `clsx` + `tailwind-merge` for className composition
 - `cmdk` for command palette pattern
 - `lucide-react` for icon system
+- `react-big-calendar` + `moment` for calendar visualization
+- `@types/react-big-calendar` for calendar TypeScript definitions
 
 **Build & Development Tools:**
 - `tsx` for TypeScript execution in development
@@ -169,3 +172,76 @@ Defined as const enum for type safety:
 - `REPL_ID` - Replit project identifier (for OIDC client ID)
 - `REPLIT_DOMAINS` - Allowed domains for OIDC callbacks
 - `ISSUER_URL` - OIDC provider URL (optional, defaults to Replit)
+
+## Core Features
+
+### Pipeline Management
+- Visual Kanban board with six pipeline stages (New Lead, Contacted, Proposal Sent, Negotiating, Won, Lost)
+- Drag-and-drop functionality for moving owners between stages
+- Stage-based filtering and analytics
+
+### Task Management
+- Create follow-up tasks linked to specific owners
+- Task due dates with datetime picker
+- Task completion tracking (isCompleted boolean)
+- Overdue task highlighting in calendar view
+
+### Calendar View
+- Month, week, and day view modes using react-big-calendar with drag-and-drop addon
+- Tasks displayed on calendar with color coding:
+  - Primary color: Active tasks
+  - Muted color: Completed tasks (60% opacity)
+  - Destructive color: Overdue tasks
+- Click on tasks to navigate to owner detail page
+- Quick task creation: Click on any calendar slot to create a new task
+  - Opens dialog with owner selection
+  - Pre-fills due date based on clicked slot
+  - Validates task data before creation
+- Drag-and-drop to reschedule: Drag tasks to new dates to update due dates
+  - Updates task due date via PUT /api/tasks/:id
+  - Shows toast notification on success
+  - Invalidates cache for real-time updates
+- Custom CSS styling to match application design system
+- Navigation controls (previous/next/today buttons)
+- Route: `/calendar`
+
+### Search & Filtering
+- Real-time search across owner names, emails, and phone numbers
+- Debounced search input (300ms) to optimize API calls
+- Multi-select filters for pipeline stages and lead sources
+- Filter state synchronized with frontend, applied on backend
+- Results count display
+
+### Analytics Dashboard
+- Conversion rate tracking by pipeline stage
+- Lead source performance analysis
+- Pipeline velocity metrics (average time in stage)
+- Win/loss trend analysis over time
+- Interactive charts using Recharts library (line, bar, pie charts)
+- Date range selector for trend analysis
+- Key metrics cards (total owners, active leads, won deals, win rate)
+- Route: `/analytics`
+
+### Notes/Comments System
+- Add, edit, and delete notes on owner detail pages
+- Pin important notes to top of list
+- Note metadata: author, timestamp (created/updated)
+- Full CRUD operations with user scoping
+- Notes table with ownerId and userId foreign keys
+
+### Team Collaboration (Admin Only)
+- Admin-managed user accounts with role-based access
+- Team member assignment to owners
+- User profile display with avatars
+- Admin-only Teams page for user management (create/disable users)
+- Route: `/teams` (admin only)
+
+### Tags/Categories System
+- User-scoped tag library with CRUD operations
+- Color-coded tags with 8 preset colors (hex format)
+- Add/remove tags from owners via TagSelector component
+- Tag management dialog accessible from dashboard header
+- Tag ownership verification for security
+- Tag analytics tracking (owner count per tag)
+- Tags displayed as colored badges on owner cards
+- Database tables: tags, ownerTags (junction table)

@@ -354,4 +354,98 @@
   .border.hover-elevate:not(.no-hover-interaction-elevate)::after {
     inset: -1px;
   }
+
+  /* Calendar custom styles */
+  .rbc-calendar {
+    font-family: var(--font-sans);
+    color: hsl(var(--foreground));
+  }
+
+  .rbc-header {
+    padding: 12px 4px;
+    font-weight: 600;
+    font-size: 14px;
+    border-bottom: 1px solid hsl(var(--border));
+    background-color: hsl(var(--muted) / 0.3);
+  }
+
+  .rbc-month-view,
+  .rbc-time-view {
+    border: 1px solid hsl(var(--border));
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .rbc-day-bg {
+    border-left: 1px solid hsl(var(--border));
+  }
+
+  .rbc-month-row {
+    border-top: 1px solid hsl(var(--border));
+  }
+
+  .rbc-today {
+    background-color: hsl(var(--accent));
+  }
+
+  .rbc-off-range-bg {
+    background-color: hsl(var(--muted) / 0.3);
+  }
+
+  .rbc-event {
+    padding: 2px 6px;
+    font-size: 12px;
+    font-weight: 500;
+    border: none;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+
+  .rbc-event:hover {
+    opacity: 0.85;
+  }
+
+  .rbc-selected {
+    background-color: hsl(var(--primary));
+  }
+
+  .rbc-date-cell {
+    padding: 4px 8px;
+    font-size: 13px;
+    text-align: right;
+  }
+
+  .rbc-now .rbc-button-link {
+    color: hsl(var(--primary));
+    font-weight: 600;
+  }
+
+  .rbc-slot-selection {
+    background-color: hsl(var(--primary) / 0.2);
+  }
+
+  .rbc-time-slot {
+    border-top: 1px solid hsl(var(--border));
+  }
+
+  .rbc-current-time-indicator {
+    background-color: hsl(var(--primary));
+    height: 2px;
+  }
+
+  .rbc-time-header-content {
+    border-left: 1px solid hsl(var(--border));
+  }
+
+  .rbc-time-content {
+    border-top: 1px solid hsl(var(--border));
+  }
+
+  .rbc-day-slot .rbc-time-slot {
+    border-top: 1px solid hsl(var(--border));
+  }
+
+  .rbc-timeslot-group {
+    border-left: 1px solid hsl(var(--border));
+  }
 }

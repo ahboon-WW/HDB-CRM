@@ -10,6 +10,7 @@ import Dashboard from "@/pages/dashboard";
 import OwnerDetail from "@/pages/owner-detail";
 import Analytics from "@/pages/analytics";
 import Teams from "@/pages/teams";
+import CalendarPage from "@/pages/calendar";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -23,6 +24,7 @@ function Router() {
           <Route path="/" component={Dashboard} />
           <Route path="/analytics" component={Analytics} />
           <Route path="/teams" component={Teams} />
+          <Route path="/calendar" component={CalendarPage} />
           <Route path="/owner/:id" component={OwnerDetail} />
         </>
       )}
