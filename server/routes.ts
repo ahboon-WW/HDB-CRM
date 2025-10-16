@@ -13,7 +13,9 @@ import {
   createUserSchema,
   UserRole,
   insertTeamSchema,
-  updateTeamSchema
+  updateTeamSchema,
+  insertTagSchema,
+  updateTagSchema
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -678,6 +680,149 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching recent activities:", error);
       res.status(500).json({ message: "Failed to fetch recent activities" });
+    }
+  });
+
+  // Tag routes
+  app.get("/api/tags", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const tags = await storage.getTags(userId);
+      res.json(tags);
+    } catch (error) {
+      console.error("Error fetching tags:", error);
+      res.status(500).json({ message: "Failed to fetch tags" });
+    }
+  });
+
+  app.post("/api/tags", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const validatedData = insertTagSchema.parse(req.body);
+      const tag = await storage.createTag(validatedData, userId);
+      res.status(201).json(tag);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ message: "Invalid tag data", errors: error.errors });
+      }
+      console.error("Error creating tag:", error);
+      res.status(500).json({ message: "Failed to create tag" });
+    }
+  });
+
+  app.put("/api/tags/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user.id;
+      const validatedData = updateTagSchema.parse(req.body);
+      const tag = await storage.updateTag(id, validatedData, userId);
+      
+      if (!tag) {
+        return res.status(404).json({ message: "Tag not found" });
+      }
+      
+      res.json(tag);
+    } catch (error: any) {
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ message: "Invalid tag data", errors: error.errors });
+      }
+      console.error("Error updating tag:", error);
+      res.status(500).json({ message: "Failed to update tag" });
+    }
+  });
+
+  app.delete("/api/tags/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user.id;
+      await storage.deleteTag(id, userId);
+      res.json({ message: "Tag deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting tag:", error);
+      res.status(500).json({ message: "Failed to delete tag" });
+    }
+  });
+
+  // Owner-Tag routes
+  app.get("/api/owners/:ownerId/tags", isAuthenticated, async (req: any, res) => {
+    try {
+      const { ownerId } = req.params;
+      const userId = req.user.id;
+      
+      // Verify owner belongs to user
+      const owner = await storage.getOwnerById(ownerId, userId);
+      if (!owner) {
+        return res.status(404).json({ message: "Owner not found" });
+      }
+      
+      const tags = await storage.getOwnerTags(ownerId);
+      res.json(tags);
+    } catch (error) {
+      console.error("Error fetching owner tags:", error);
+      res.status(500).json({ message: "Failed to fetch owner tags" });
+    }
+  });
+
+  app.post("/api/owners/:ownerId/tags", isAuthenticated, async (req: any, res) => {
+    try {
+      const { ownerId } = req.params;
+      const { tagId } = req.body;
+      const userId = req.user.id;
+      
+      // Verify owner belongs to user
+      const owner = await storage.getOwnerById(ownerId, userId);
+      if (!owner) {
+        return res.status(404).json({ message: "Owner not found" });
+      }
+      
+      // Verify tag belongs to user
+      const tag = await storage.getTagById(tagId, userId);
+      if (!tag) {
+        return res.status(404).json({ message: "Tag not found or you don't have permission" });
+      }
+      
+      const ownerTag = await storage.addTagToOwner(ownerId, tagId);
+      res.status(201).json(ownerTag);
+    } catch (error) {
+      console.error("Error adding tag to owner:", error);
+      res.status(500).json({ message: "Failed to add tag to owner" });
+    }
+  });
+
+  app.delete("/api/owners/:ownerId/tags/:tagId", isAuthenticated, async (req: any, res) => {
+    try {
+      const { ownerId, tagId } = req.params;
+      const userId = req.user.id;
+      
+      // Verify owner belongs to user
+      const owner = await storage.getOwnerById(ownerId, userId);
+      if (!owner) {
+        return res.status(404).json({ message: "Owner not found" });
+      }
+      
+      // Verify tag belongs to user
+      const tag = await storage.getTagById(tagId, userId);
+      if (!tag) {
+        return res.status(404).json({ message: "Tag not found or you don't have permission" });
+      }
+      
+      await storage.removeTagFromOwner(ownerId, tagId);
+      res.json({ message: "Tag removed from owner successfully" });
+    } catch (error) {
+      console.error("Error removing tag from owner:", error);
+      res.status(500).json({ message: "Failed to remove tag from owner" });
+    }
+  });
+
+  // Tag analytics route
+  app.get("/api/tags/analytics", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const analytics = await storage.getTagAnalytics(userId);
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching tag analytics:", error);
+      res.status(500).json({ message: "Failed to fetch tag analytics" });
     }
   });
 

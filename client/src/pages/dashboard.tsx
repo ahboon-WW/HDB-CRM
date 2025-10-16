@@ -8,8 +8,9 @@ import { isUnauthorizedError } from "@/lib/authUtils";
 import { KanbanBoard } from "@/components/kanban-board";
 import { OwnerFormDialog } from "@/components/owner-form-dialog";
 import { SearchFilters } from "@/components/search-filters";
+import { TagManagementDialog } from "@/components/tag-management-dialog";
 import { type Owner, type Task, PipelineStage } from "@shared/schema";
-import { Plus, TrendingUp, Users, Clock, Trophy, LogOut, User as UserIcon, BarChart3 } from "lucide-react";
+import { Plus, TrendingUp, Users, Clock, Trophy, LogOut, User as UserIcon, BarChart3, Tags as TagsIcon } from "lucide-react";
 import { Link } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
@@ -26,6 +27,7 @@ export default function Dashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [ownerDialogOpen, setOwnerDialogOpen] = useState(false);
+  const [tagDialogOpen, setTagDialogOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<{ stages?: string[]; leadSources?: string[] }>({});
 
@@ -132,6 +134,11 @@ export default function Dashboard() {
                   </Button>
                 </Link>
               )}
+              
+              <Button variant="outline" onClick={() => setTagDialogOpen(true)} data-testid="button-manage-tags">
+                <TagsIcon className="h-4 w-4 mr-2" />
+                Manage Tags
+              </Button>
               
               <Button onClick={() => setOwnerDialogOpen(true)} data-testid="button-add-owner">
                 <Plus className="h-4 w-4 mr-2" />
@@ -249,6 +256,11 @@ export default function Dashboard() {
         open={ownerDialogOpen}
         onOpenChange={setOwnerDialogOpen}
         mode="create"
+      />
+      
+      <TagManagementDialog
+        open={tagDialogOpen}
+        onOpenChange={setTagDialogOpen}
       />
     </div>
   );

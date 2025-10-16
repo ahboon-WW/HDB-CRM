@@ -6,6 +6,8 @@ import {
   teams,
   userTeams,
   activityLog,
+  tags,
+  ownerTags,
   type User,
   type UpsertUser,
   type Owner,
@@ -27,6 +29,10 @@ import {
   type ActivityLog,
   type InsertActivityLog,
   type TeamWithUsers,
+  type Tag,
+  type InsertTag,
+  type UpdateTag,
+  type OwnerTag,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, like, inArray, sql, count, lt } from "drizzle-orm";
@@ -95,6 +101,21 @@ export interface IStorage {
   
   // Owner assignment
   assignOwner(ownerId: string, assignedUserId: string, userId: string): Promise<Owner | undefined>;
+  
+  // Tag operations
+  getTags(userId: string): Promise<Tag[]>;
+  getTagById(id: string, userId: string): Promise<Tag | undefined>;
+  createTag(tag: InsertTag, userId: string): Promise<Tag>;
+  updateTag(id: string, tag: UpdateTag, userId: string): Promise<Tag | undefined>;
+  deleteTag(id: string, userId: string): Promise<void>;
+  
+  // Owner-Tag operations
+  getOwnerTags(ownerId: string): Promise<Tag[]>;
+  addTagToOwner(ownerId: string, tagId: string): Promise<OwnerTag>;
+  removeTagFromOwner(ownerId: string, tagId: string): Promise<void>;
+  
+  // Tag analytics
+  getTagAnalytics(userId: string): Promise<Array<{ tag: Tag; ownerCount: number }>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -220,10 +241,12 @@ export class DatabaseStorage implements IStorage {
     }
 
     const ownerTasks = await db.select().from(tasks).where(eq(tasks.ownerId, id));
+    const ownerTagsList = await this.getOwnerTags(id);
 
     return {
       ...owner,
       tasks: ownerTasks,
+      tags: ownerTagsList,
     };
   }
 
@@ -629,6 +652,91 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(owners.id, ownerId), eq(owners.userId, userId)))
       .returning();
     return owner;
+  }
+
+  // Tag operations
+  async getTags(userId: string): Promise<Tag[]> {
+    return await db
+      .select()
+      .from(tags)
+      .where(eq(tags.userId, userId))
+      .orderBy(tags.name);
+  }
+
+  async getTagById(id: string, userId: string): Promise<Tag | undefined> {
+    const [tag] = await db
+      .select()
+      .from(tags)
+      .where(and(eq(tags.id, id), eq(tags.userId, userId)));
+    return tag;
+  }
+
+  async createTag(tag: InsertTag, userId: string): Promise<Tag> {
+    const [newTag] = await db
+      .insert(tags)
+      .values({ ...tag, userId })
+      .returning();
+    return newTag;
+  }
+
+  async updateTag(id: string, tag: UpdateTag, userId: string): Promise<Tag | undefined> {
+    const [updatedTag] = await db
+      .update(tags)
+      .set({ ...tag, updatedAt: new Date() })
+      .where(and(eq(tags.id, id), eq(tags.userId, userId)))
+      .returning();
+    return updatedTag;
+  }
+
+  async deleteTag(id: string, userId: string): Promise<void> {
+    await db
+      .delete(tags)
+      .where(and(eq(tags.id, id), eq(tags.userId, userId)));
+  }
+
+  // Owner-Tag operations
+  async getOwnerTags(ownerId: string): Promise<Tag[]> {
+    const result = await db
+      .select({
+        tag: tags,
+      })
+      .from(ownerTags)
+      .innerJoin(tags, eq(ownerTags.tagId, tags.id))
+      .where(eq(ownerTags.ownerId, ownerId));
+    return result.map(r => r.tag);
+  }
+
+  async addTagToOwner(ownerId: string, tagId: string): Promise<OwnerTag> {
+    const [ownerTag] = await db
+      .insert(ownerTags)
+      .values({ ownerId, tagId })
+      .returning();
+    return ownerTag;
+  }
+
+  async removeTagFromOwner(ownerId: string, tagId: string): Promise<void> {
+    await db
+      .delete(ownerTags)
+      .where(and(eq(ownerTags.ownerId, ownerId), eq(ownerTags.tagId, tagId)));
+  }
+
+  // Tag analytics
+  async getTagAnalytics(userId: string): Promise<Array<{ tag: Tag; ownerCount: number }>> {
+    const result = await db
+      .select({
+        tag: tags,
+        ownerCount: count(ownerTags.id).as('owner_count'),
+      })
+      .from(tags)
+      .leftJoin(ownerTags, eq(tags.id, ownerTags.tagId))
+      .where(eq(tags.userId, userId))
+      .groupBy(tags.id)
+      .orderBy(sql`owner_count DESC`);
+    
+    return result.map(r => ({
+      tag: r.tag,
+      ownerCount: Number(r.ownerCount),
+    }));
   }
 }
 

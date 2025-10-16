@@ -27,6 +27,7 @@ import { format, isPast } from "date-fns";
 import { OwnerFormDialog } from "@/components/owner-form-dialog";
 import { TaskFormDialog } from "@/components/task-form-dialog";
 import { NotesSection } from "@/components/notes-section";
+import { TagSelector } from "@/components/tag-selector";
 
 const stageConfig = {
   [PipelineStage.NEW_LEAD]: { color: "text-chart-1", bgColor: "bg-chart-1/10" },
@@ -195,6 +196,17 @@ export default function OwnerDetail() {
                 <Badge className={`${config.bgColor} ${config.color} border-0`}>
                   {owner.pipelineStage}
                 </Badge>
+                
+                {owner.tags && owner.tags.length > 0 && (
+                  <div className="mt-3">
+                    <TagSelector ownerId={owner.id} selectedTags={owner.tags} />
+                  </div>
+                )}
+                {(!owner.tags || owner.tags.length === 0) && (
+                  <div className="mt-3">
+                    <TagSelector ownerId={owner.id} selectedTags={[]} />
+                  </div>
+                )}
               </div>
               <Button
                 size="icon"

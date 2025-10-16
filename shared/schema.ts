@@ -117,6 +117,7 @@ export const ownersRelations = relations(owners, ({ one, many }) => ({
   }),
   tasks: many(tasks),
   notes: many(notes),
+  ownerTags: many(ownerTags),
 }));
 
 // Task table for follow-up reminders
@@ -305,6 +306,51 @@ export const activityLogRelations = relations(activityLog, ({ one }) => ({
   }),
 }));
 
+// Tags table
+export const tags = pgTable("tags", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: varchar("name", { length: 100 }).notNull(),
+  color: varchar("color", { length: 50 }).notNull().default('#3b82f6'), // Default blue color
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_tags_user_id").on(table.userId),
+  index("idx_tags_name").on(table.name),
+]);
+
+// Owner-Tags junction table
+export const ownerTags = pgTable("owner_tags", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ownerId: varchar("owner_id").notNull().references(() => owners.id, { onDelete: 'cascade' }),
+  tagId: varchar("tag_id").notNull().references(() => tags.id, { onDelete: 'cascade' }),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_owner_tags_owner_id").on(table.ownerId),
+  index("idx_owner_tags_tag_id").on(table.tagId),
+]);
+
+// Tags relations
+export const tagsRelations = relations(tags, ({ one, many }) => ({
+  user: one(users, {
+    fields: [tags.userId],
+    references: [users.id],
+  }),
+  ownerTags: many(ownerTags),
+}));
+
+// Owner-Tags relations
+export const ownerTagsRelations = relations(ownerTags, ({ one }) => ({
+  owner: one(owners, {
+    fields: [ownerTags.ownerId],
+    references: [owners.id],
+  }),
+  tag: one(tags, {
+    fields: [ownerTags.tagId],
+    references: [tags.id],
+  }),
+}));
+
 // Team schemas
 export const insertTeamSchema = createInsertSchema(teams, {
   name: z.string().min(1, "Team name is required").max(255),
@@ -329,6 +375,24 @@ export const insertActivityLogSchema = createInsertSchema(activityLog, {
   createdAt: true,
 });
 
+// Tag schemas
+export const insertTagSchema = createInsertSchema(tags, {
+  name: z.string().min(1, "Tag name is required").max(100),
+  color: z.string().regex(/^#[0-9A-F]{6}$/i, "Invalid color format (use hex color)").optional(),
+}).omit({
+  id: true,
+  userId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateTagSchema = insertTagSchema.partial();
+
+export const insertOwnerTagSchema = createInsertSchema(ownerTags).omit({
+  id: true,
+  createdAt: true,
+});
+
 // TypeScript types
 export type Team = typeof teams.$inferSelect;
 export type InsertTeam = z.infer<typeof insertTeamSchema>;
@@ -340,7 +404,15 @@ export type InsertUserTeam = z.infer<typeof insertUserTeamSchema>;
 export type ActivityLog = typeof activityLog.$inferSelect;
 export type InsertActivityLog = z.infer<typeof insertActivityLogSchema>;
 
+export type Tag = typeof tags.$inferSelect;
+export type InsertTag = z.infer<typeof insertTagSchema>;
+export type UpdateTag = z.infer<typeof updateTagSchema>;
+
+export type OwnerTag = typeof ownerTags.$inferSelect;
+export type InsertOwnerTag = z.infer<typeof insertOwnerTagSchema>;
+
 // Extended owner with tasks and notes
-export type OwnerWithTasks = Owner & { tasks: Task[] };
+export type OwnerWithTasks = Owner & { tasks: Task[]; tags?: Tag[] };
 export type NoteWithUser = Note & { user: User };
 export type TeamWithUsers = Team & { userTeams: (UserTeam & { user: User })[] };
+export type OwnerWithTags = Owner & { ownerTags: (OwnerTag & { tag: Tag })[] };
