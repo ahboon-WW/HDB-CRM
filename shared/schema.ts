@@ -83,6 +83,8 @@ export type PipelineStageType = typeof PipelineStage[keyof typeof PipelineStage]
 export const owners = pgTable("owners", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  teamId: varchar("team_id").references(() => teams.id, { onDelete: 'set null' }),
+  assignedUserId: varchar("assigned_user_id").references(() => users.id, { onDelete: 'set null' }),
   name: varchar("name", { length: 255 }).notNull(),
   phone: varchar("phone", { length: 50 }),
   email: varchar("email", { length: 255 }),
@@ -95,12 +97,22 @@ export const owners = pgTable("owners", {
 }, (table) => [
   index("idx_owners_user_id").on(table.userId),
   index("idx_owners_pipeline_stage").on(table.pipelineStage),
+  index("idx_owners_team_id").on(table.teamId),
+  index("idx_owners_assigned_user_id").on(table.assignedUserId),
 ]);
 
 // Owner relations
 export const ownersRelations = relations(owners, ({ one, many }) => ({
   user: one(users, {
     fields: [owners.userId],
+    references: [users.id],
+  }),
+  team: one(teams, {
+    fields: [owners.teamId],
+    references: [teams.id],
+  }),
+  assignedUser: one(users, {
+    fields: [owners.assignedUserId],
     references: [users.id],
   }),
   tasks: many(tasks),
@@ -164,6 +176,8 @@ export const insertOwnerSchema = createInsertSchema(owners, {
   leadSource: z.string().max(100).optional(),
   pipelineStage: z.string().optional(),
   isSeniorLivingCandidate: z.boolean().optional(),
+  teamId: z.string().optional(),
+  assignedUserId: z.string().optional(),
 }).omit({
   id: true,
   userId: true,
@@ -228,6 +242,105 @@ export type InsertNote = z.infer<typeof insertNoteSchema>;
 export type UpdateNote = z.infer<typeof updateNoteSchema>;
 export type Note = typeof notes.$inferSelect;
 
+// Teams table
+export const teams = pgTable("teams", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 255 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// User-Teams junction table with roles
+export const userTeams = pgTable("user_teams", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  teamId: varchar("team_id").notNull().references(() => teams.id, { onDelete: 'cascade' }),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_user_teams_user_id").on(table.userId),
+  index("idx_user_teams_team_id").on(table.teamId),
+]);
+
+// Activity log for tracking changes
+export const activityLog = pgTable("activity_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  ownerId: varchar("owner_id").references(() => owners.id, { onDelete: 'cascade' }),
+  action: varchar("action", { length: 100 }).notNull(), // e.g., "created", "updated", "assigned"
+  details: text("details"), // JSON string with change details
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_activity_log_user_id").on(table.userId),
+  index("idx_activity_log_owner_id").on(table.ownerId),
+  index("idx_activity_log_created_at").on(table.createdAt),
+]);
+
+// Team relations
+export const teamsRelations = relations(teams, ({ many }) => ({
+  userTeams: many(userTeams),
+  owners: many(owners),
+}));
+
+// User-Teams relations
+export const userTeamsRelations = relations(userTeams, ({ one }) => ({
+  user: one(users, {
+    fields: [userTeams.userId],
+    references: [users.id],
+  }),
+  team: one(teams, {
+    fields: [userTeams.teamId],
+    references: [teams.id],
+  }),
+}));
+
+// Activity log relations
+export const activityLogRelations = relations(activityLog, ({ one }) => ({
+  user: one(users, {
+    fields: [activityLog.userId],
+    references: [users.id],
+  }),
+  owner: one(owners, {
+    fields: [activityLog.ownerId],
+    references: [owners.id],
+  }),
+}));
+
+// Team schemas
+export const insertTeamSchema = createInsertSchema(teams, {
+  name: z.string().min(1, "Team name is required").max(255),
+}).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateTeamSchema = insertTeamSchema.partial();
+
+export const insertUserTeamSchema = createInsertSchema(userTeams).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertActivityLogSchema = createInsertSchema(activityLog, {
+  action: z.string().min(1, "Action is required"),
+  details: z.string().optional(),
+}).omit({
+  id: true,
+  createdAt: true,
+});
+
+// TypeScript types
+export type Team = typeof teams.$inferSelect;
+export type InsertTeam = z.infer<typeof insertTeamSchema>;
+export type UpdateTeam = z.infer<typeof updateTeamSchema>;
+
+export type UserTeam = typeof userTeams.$inferSelect;
+export type InsertUserTeam = z.infer<typeof insertUserTeamSchema>;
+
+export type ActivityLog = typeof activityLog.$inferSelect;
+export type InsertActivityLog = z.infer<typeof insertActivityLogSchema>;
+
 // Extended owner with tasks and notes
 export type OwnerWithTasks = Owner & { tasks: Task[] };
 export type NoteWithUser = Note & { user: User };
+export type TeamWithUsers = Team & { userTeams: (UserTeam & { user: User })[] };

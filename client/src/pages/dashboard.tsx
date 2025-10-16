@@ -124,6 +124,15 @@ export default function Dashboard() {
                 </Button>
               </Link>
               
+              {user?.role === 'admin' && (
+                <Link href="/teams">
+                  <Button variant="outline" data-testid="button-teams">
+                    <Users className="h-4 w-4 mr-2" />
+                    Teams
+                  </Button>
+                </Link>
+              )}
+              
               <Button onClick={() => setOwnerDialogOpen(true)} data-testid="button-add-owner">
                 <Plus className="h-4 w-4 mr-2" />
                 Add Owner

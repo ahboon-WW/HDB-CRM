@@ -9,6 +9,7 @@ import Landing from "@/pages/landing";
 import Dashboard from "@/pages/dashboard";
 import OwnerDetail from "@/pages/owner-detail";
 import Analytics from "@/pages/analytics";
+import Teams from "@/pages/teams";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -21,6 +22,7 @@ function Router() {
         <>
           <Route path="/" component={Dashboard} />
           <Route path="/analytics" component={Analytics} />
+          <Route path="/teams" component={Teams} />
           <Route path="/owner/:id" component={OwnerDetail} />
         </>
       )}

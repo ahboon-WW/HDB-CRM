@@ -3,6 +3,9 @@ import {
   owners,
   tasks,
   notes,
+  teams,
+  userTeams,
+  activityLog,
   type User,
   type UpsertUser,
   type Owner,
@@ -16,6 +19,14 @@ import {
   type InsertNote,
   type UpdateNote,
   type NoteWithUser,
+  type Team,
+  type InsertTeam,
+  type UpdateTeam,
+  type UserTeam,
+  type InsertUserTeam,
+  type ActivityLog,
+  type InsertActivityLog,
+  type TeamWithUsers,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, like, inArray, sql, count, lt } from "drizzle-orm";
@@ -63,6 +74,27 @@ export interface IStorage {
       overdue: number;
     };
   }>;
+
+  // Team operations
+  getAllTeams(): Promise<TeamWithUsers[]>;
+  getTeamById(id: string): Promise<TeamWithUsers | undefined>;
+  createTeam(team: InsertTeam): Promise<Team>;
+  updateTeam(id: string, team: UpdateTeam): Promise<Team | undefined>;
+  deleteTeam(id: string): Promise<void>;
+  
+  // User-Team operations
+  addUserToTeam(userId: string, teamId: string): Promise<UserTeam>;
+  removeUserFromTeam(userId: string, teamId: string): Promise<void>;
+  getUserTeams(userId: string): Promise<Team[]>;
+  getTeamMembers(teamId: string): Promise<User[]>;
+  
+  // Activity log operations
+  logActivity(activity: InsertActivityLog): Promise<ActivityLog>;
+  getActivitiesByOwner(ownerId: string, limit?: number): Promise<(ActivityLog & { user: User })[]>;
+  getRecentActivities(userId: string, limit?: number): Promise<(ActivityLog & { user: User })[]>;
+  
+  // Owner assignment
+  assignOwner(ownerId: string, assignedUserId: string, userId: string): Promise<Owner | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -368,6 +400,235 @@ export class DatabaseStorage implements IStorage {
         overdue: overdueTasks,
       },
     };
+  }
+
+  // Team operations
+  async getAllTeams(): Promise<TeamWithUsers[]> {
+    const allTeams = await db
+      .select({
+        team: teams,
+        userTeam: userTeams,
+        user: {
+          id: users.id,
+          email: users.email,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          profileImageUrl: users.profileImageUrl,
+          role: users.role,
+          isActive: users.isActive,
+          createdAt: users.createdAt,
+          updatedAt: users.updatedAt,
+        },
+      })
+      .from(teams)
+      .leftJoin(userTeams, eq(teams.id, userTeams.teamId))
+      .leftJoin(users, eq(userTeams.userId, users.id));
+
+    const teamsMap = new Map<string, TeamWithUsers>();
+    
+    allTeams.forEach(row => {
+      if (!teamsMap.has(row.team.id)) {
+        teamsMap.set(row.team.id, {
+          ...row.team,
+          userTeams: [],
+        });
+      }
+      
+      if (row.userTeam && row.user) {
+        teamsMap.get(row.team.id)!.userTeams.push({
+          ...row.userTeam,
+          user: row.user as User,
+        });
+      }
+    });
+
+    return Array.from(teamsMap.values());
+  }
+
+  async getTeamById(id: string): Promise<TeamWithUsers | undefined> {
+    const teamData = await db
+      .select({
+        team: teams,
+        userTeam: userTeams,
+        user: {
+          id: users.id,
+          email: users.email,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          profileImageUrl: users.profileImageUrl,
+          role: users.role,
+          isActive: users.isActive,
+          createdAt: users.createdAt,
+          updatedAt: users.updatedAt,
+        },
+      })
+      .from(teams)
+      .leftJoin(userTeams, eq(teams.id, userTeams.teamId))
+      .leftJoin(users, eq(userTeams.userId, users.id))
+      .where(eq(teams.id, id));
+
+    if (teamData.length === 0) return undefined;
+
+    const team = teamData[0].team;
+    const teamWithUsers: TeamWithUsers = {
+      ...team,
+      userTeams: teamData
+        .filter(row => row.userTeam && row.user)
+        .map(row => ({
+          ...row.userTeam!,
+          user: row.user as User,
+        })),
+    };
+
+    return teamWithUsers;
+  }
+
+  async createTeam(teamData: InsertTeam): Promise<Team> {
+    const [team] = await db.insert(teams).values(teamData).returning();
+    return team;
+  }
+
+  async updateTeam(id: string, teamData: UpdateTeam): Promise<Team | undefined> {
+    const [team] = await db
+      .update(teams)
+      .set({
+        ...teamData,
+        updatedAt: new Date(),
+      })
+      .where(eq(teams.id, id))
+      .returning();
+    return team;
+  }
+
+  async deleteTeam(id: string): Promise<void> {
+    await db.delete(teams).where(eq(teams.id, id));
+  }
+
+  // User-Team operations
+  async addUserToTeam(userId: string, teamId: string): Promise<UserTeam> {
+    const [userTeam] = await db
+      .insert(userTeams)
+      .values({ userId, teamId })
+      .returning();
+    return userTeam;
+  }
+
+  async removeUserFromTeam(userId: string, teamId: string): Promise<void> {
+    await db
+      .delete(userTeams)
+      .where(and(eq(userTeams.userId, userId), eq(userTeams.teamId, teamId)));
+  }
+
+  async getUserTeams(userId: string): Promise<Team[]> {
+    const userTeamsData = await db
+      .select({ team: teams })
+      .from(userTeams)
+      .innerJoin(teams, eq(userTeams.teamId, teams.id))
+      .where(eq(userTeams.userId, userId));
+    return userTeamsData.map(row => row.team);
+  }
+
+  async getTeamMembers(teamId: string): Promise<User[]> {
+    const members = await db
+      .select({
+        id: users.id,
+        email: users.email,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        profileImageUrl: users.profileImageUrl,
+        role: users.role,
+        isActive: users.isActive,
+        createdAt: users.createdAt,
+        updatedAt: users.updatedAt,
+      })
+      .from(userTeams)
+      .innerJoin(users, eq(userTeams.userId, users.id))
+      .where(eq(userTeams.teamId, teamId));
+    return members;
+  }
+
+  // Activity log operations
+  async logActivity(activityData: InsertActivityLog): Promise<ActivityLog> {
+    const [activity] = await db
+      .insert(activityLog)
+      .values(activityData)
+      .returning();
+    return activity;
+  }
+
+  async getActivitiesByOwner(ownerId: string, limit: number = 20): Promise<(ActivityLog & { user: User })[]> {
+    const activities = await db
+      .select({
+        activity: activityLog,
+        user: {
+          id: users.id,
+          email: users.email,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          profileImageUrl: users.profileImageUrl,
+          role: users.role,
+          isActive: users.isActive,
+          createdAt: users.createdAt,
+          updatedAt: users.updatedAt,
+        },
+      })
+      .from(activityLog)
+      .innerJoin(users, eq(activityLog.userId, users.id))
+      .where(eq(activityLog.ownerId, ownerId))
+      .orderBy(sql`${activityLog.createdAt} DESC`)
+      .limit(limit);
+
+    return activities.map(row => ({
+      ...row.activity,
+      user: row.user as User,
+    }));
+  }
+
+  async getRecentActivities(userId: string, limit: number = 50): Promise<(ActivityLog & { user: User })[]> {
+    // Get activities for all owners belonging to the user
+    const userOwners = await db.select({ id: owners.id }).from(owners).where(eq(owners.userId, userId));
+    const ownerIds = userOwners.map(o => o.id);
+
+    if (ownerIds.length === 0) return [];
+
+    const activities = await db
+      .select({
+        activity: activityLog,
+        user: {
+          id: users.id,
+          email: users.email,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          profileImageUrl: users.profileImageUrl,
+          role: users.role,
+          isActive: users.isActive,
+          createdAt: users.createdAt,
+          updatedAt: users.updatedAt,
+        },
+      })
+      .from(activityLog)
+      .innerJoin(users, eq(activityLog.userId, users.id))
+      .where(inArray(activityLog.ownerId, ownerIds))
+      .orderBy(sql`${activityLog.createdAt} DESC`)
+      .limit(limit);
+
+    return activities.map(row => ({
+      ...row.activity,
+      user: row.user as User,
+    }));
+  }
+
+  // Owner assignment
+  async assignOwner(ownerId: string, assignedUserId: string, userId: string): Promise<Owner | undefined> {
+    const [owner] = await db
+      .update(owners)
+      .set({
+        assignedUserId,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(owners.id, ownerId), eq(owners.userId, userId)))
+      .returning();
+    return owner;
   }
 }
 

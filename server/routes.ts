@@ -11,7 +11,9 @@ import {
   updateNoteSchema,
   loginSchema,
   createUserSchema,
-  UserRole
+  UserRole,
+  insertTeamSchema,
+  updateTeamSchema
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -445,6 +447,237 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting note:", error);
       res.status(500).json({ message: "Failed to delete note" });
+    }
+  });
+
+  // Users list route (for team management)
+  app.get("/api/users", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const user = await storage.getUser(userId);
+      
+      // Only admins can list users
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Only admins can list users" });
+      }
+      
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  // Team routes
+  app.get("/api/teams", isAuthenticated, async (req: any, res) => {
+    try {
+      const teams = await storage.getAllTeams();
+      res.json(teams);
+    } catch (error) {
+      console.error("Error fetching teams:", error);
+      res.status(500).json({ message: "Failed to fetch teams" });
+    }
+  });
+
+  app.get("/api/teams/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const team = await storage.getTeamById(id);
+      
+      if (!team) {
+        return res.status(404).json({ message: "Team not found" });
+      }
+      
+      res.json(team);
+    } catch (error) {
+      console.error("Error fetching team:", error);
+      res.status(500).json({ message: "Failed to fetch team" });
+    }
+  });
+
+  app.post("/api/teams", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const user = await storage.getUser(userId);
+      
+      // Only admins can create teams
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Only admins can create teams" });
+      }
+      
+      const validatedData = insertTeamSchema.parse(req.body);
+      const team = await storage.createTeam(validatedData);
+      res.status(201).json(team);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ 
+          message: "Validation error", 
+          errors: error.errors 
+        });
+      }
+      console.error("Error creating team:", error);
+      res.status(500).json({ message: "Failed to create team" });
+    }
+  });
+
+  app.put("/api/teams/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user.id;
+      const user = await storage.getUser(userId);
+      
+      // Only admins can update teams
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Only admins can update teams" });
+      }
+      
+      const validatedData = updateTeamSchema.parse(req.body);
+      const team = await storage.updateTeam(id, validatedData);
+      
+      if (!team) {
+        return res.status(404).json({ message: "Team not found" });
+      }
+      
+      res.json(team);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ 
+          message: "Validation error", 
+          errors: error.errors 
+        });
+      }
+      console.error("Error updating team:", error);
+      res.status(500).json({ message: "Failed to update team" });
+    }
+  });
+
+  app.delete("/api/teams/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user.id;
+      const user = await storage.getUser(userId);
+      
+      // Only admins can delete teams
+      if (user?.role !== 'admin') {
+        return res.status(403).json({ message: "Only admins can delete teams" });
+      }
+      
+      await storage.deleteTeam(id);
+      res.json({ message: "Team deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting team:", error);
+      res.status(500).json({ message: "Failed to delete team" });
+    }
+  });
+
+  // User-Team routes
+  app.post("/api/teams/:teamId/members", isAuthenticated, async (req: any, res) => {
+    try {
+      const { teamId } = req.params;
+      const { userId: memberUserId } = req.body;
+      const currentUserId = req.user.id;
+      const currentUser = await storage.getUser(currentUserId);
+      
+      // Only admins can add members to teams
+      if (currentUser?.role !== 'admin') {
+        return res.status(403).json({ message: "Only admins can add team members" });
+      }
+      
+      const userTeam = await storage.addUserToTeam(memberUserId, teamId);
+      res.status(201).json(userTeam);
+    } catch (error) {
+      console.error("Error adding user to team:", error);
+      res.status(500).json({ message: "Failed to add user to team" });
+    }
+  });
+
+  app.delete("/api/teams/:teamId/members/:userId", isAuthenticated, async (req: any, res) => {
+    try {
+      const { teamId, userId: memberUserId } = req.params;
+      const currentUserId = req.user.id;
+      const currentUser = await storage.getUser(currentUserId);
+      
+      // Only admins can remove members from teams
+      if (currentUser?.role !== 'admin') {
+        return res.status(403).json({ message: "Only admins can remove team members" });
+      }
+      
+      await storage.removeUserFromTeam(memberUserId, teamId);
+      res.json({ message: "User removed from team successfully" });
+    } catch (error) {
+      console.error("Error removing user from team:", error);
+      res.status(500).json({ message: "Failed to remove user from team" });
+    }
+  });
+
+  app.get("/api/teams/:teamId/members", isAuthenticated, async (req: any, res) => {
+    try {
+      const { teamId } = req.params;
+      const members = await storage.getTeamMembers(teamId);
+      res.json(members);
+    } catch (error) {
+      console.error("Error fetching team members:", error);
+      res.status(500).json({ message: "Failed to fetch team members" });
+    }
+  });
+
+  // Owner assignment route
+  app.put("/api/owners/:id/assign", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const { assignedUserId } = req.body;
+      const userId = req.user.id;
+      
+      const owner = await storage.assignOwner(id, assignedUserId, userId);
+      
+      if (!owner) {
+        return res.status(404).json({ message: "Owner not found or you don't have permission" });
+      }
+      
+      // Log activity
+      await storage.logActivity({
+        userId,
+        ownerId: id,
+        action: "assigned",
+        details: JSON.stringify({ assignedUserId }),
+      });
+      
+      res.json(owner);
+    } catch (error) {
+      console.error("Error assigning owner:", error);
+      res.status(500).json({ message: "Failed to assign owner" });
+    }
+  });
+
+  // Activity log routes
+  app.get("/api/owners/:ownerId/activities", isAuthenticated, async (req: any, res) => {
+    try {
+      const { ownerId } = req.params;
+      const userId = req.user.id;
+      
+      // Verify the owner belongs to the user
+      const owner = await storage.getOwnerById(ownerId, userId);
+      if (!owner) {
+        return res.status(404).json({ message: "Owner not found" });
+      }
+      
+      const activities = await storage.getActivitiesByOwner(ownerId);
+      res.json(activities);
+    } catch (error) {
+      console.error("Error fetching activities:", error);
+      res.status(500).json({ message: "Failed to fetch activities" });
+    }
+  });
+
+  app.get("/api/activities/recent", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const activities = await storage.getRecentActivities(userId);
+      res.json(activities);
+    } catch (error) {
+      console.error("Error fetching recent activities:", error);
+      res.status(500).json({ message: "Failed to fetch recent activities" });
     }
   });
 
