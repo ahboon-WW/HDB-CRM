@@ -1,0 +1,150 @@
+import { sql } from 'drizzle-orm';
+import {
+  index,
+  jsonb,
+  pgTable,
+  timestamp,
+  varchar,
+  boolean,
+  text,
+} from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+// Session storage table (mandatory for Replit Auth)
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User storage table (mandatory for Replit Auth)
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export type UpsertUser = typeof users.$inferInsert;
+export type User = typeof users.$inferSelect;
+
+// Pipeline stages enum for type safety
+export const PipelineStage = {
+  NEW_LEAD: 'New Lead',
+  CONTACTED: 'Contacted',
+  PROPOSAL_SENT: 'Proposal Sent',
+  NEGOTIATING: 'Negotiating',
+  WON: 'Won',
+  LOST: 'Lost',
+} as const;
+
+export type PipelineStageType = typeof PipelineStage[keyof typeof PipelineStage];
+
+// Owner (HDB flat owner/lead) table
+export const owners = pgTable("owners", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: varchar("name", { length: 255 }).notNull(),
+  phone: varchar("phone", { length: 50 }),
+  email: varchar("email", { length: 255 }),
+  propertyAddress: text("property_address").notNull(),
+  leadSource: varchar("lead_source", { length: 100 }),
+  pipelineStage: varchar("pipeline_stage", { length: 50 }).notNull().default(PipelineStage.NEW_LEAD),
+  isSeniorLivingCandidate: boolean("is_senior_living_candidate").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_owners_user_id").on(table.userId),
+  index("idx_owners_pipeline_stage").on(table.pipelineStage),
+]);
+
+// Owner relations
+export const ownersRelations = relations(owners, ({ one, many }) => ({
+  user: one(users, {
+    fields: [owners.userId],
+    references: [users.id],
+  }),
+  tasks: many(tasks),
+}));
+
+// Task table for follow-up reminders
+export const tasks = pgTable("tasks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ownerId: varchar("owner_id").notNull().references(() => owners.id, { onDelete: 'cascade' }),
+  description: text("description").notNull(),
+  dueDate: timestamp("due_date").notNull(),
+  isCompleted: boolean("is_completed").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_tasks_owner_id").on(table.ownerId),
+  index("idx_tasks_due_date").on(table.dueDate),
+]);
+
+// Task relations
+export const tasksRelations = relations(tasks, ({ one }) => ({
+  owner: one(owners, {
+    fields: [tasks.ownerId],
+    references: [owners.id],
+  }),
+}));
+
+// Zod schemas for validation
+export const insertOwnerSchema = createInsertSchema(owners, {
+  name: z.string().min(1, "Name is required").max(255),
+  phone: z.string().max(50).optional(),
+  email: z.string().email("Invalid email").max(255).optional(),
+  propertyAddress: z.string().min(1, "Property address is required"),
+  leadSource: z.string().max(100).optional(),
+  pipelineStage: z.string().optional(),
+  isSeniorLivingCandidate: z.boolean().optional(),
+}).omit({
+  id: true,
+  userId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateOwnerSchema = insertOwnerSchema.partial();
+
+export const insertTaskSchema = createInsertSchema(tasks, {
+  description: z.string().min(1, "Description is required"),
+  dueDate: z.coerce.date(),
+  isCompleted: z.boolean().optional(),
+}).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateTaskSchema = createInsertSchema(tasks, {
+  description: z.string().min(1, "Description is required").optional(),
+  dueDate: z.coerce.date().optional(),
+  isCompleted: z.boolean().optional(),
+}).omit({
+  id: true,
+  ownerId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// TypeScript types
+export type InsertOwner = z.infer<typeof insertOwnerSchema>;
+export type UpdateOwner = z.infer<typeof updateOwnerSchema>;
+export type Owner = typeof owners.$inferSelect;
+
+export type InsertTask = z.infer<typeof insertTaskSchema>;
+export type UpdateTask = z.infer<typeof updateTaskSchema>;
+export type Task = typeof tasks.$inferSelect;
+
+// Extended owner with tasks
+export type OwnerWithTasks = Owner & { tasks: Task[] };
