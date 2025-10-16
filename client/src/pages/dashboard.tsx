@@ -9,7 +9,8 @@ import { KanbanBoard } from "@/components/kanban-board";
 import { OwnerFormDialog } from "@/components/owner-form-dialog";
 import { SearchFilters } from "@/components/search-filters";
 import { type Owner, type Task, PipelineStage } from "@shared/schema";
-import { Plus, TrendingUp, Users, Clock, Trophy, LogOut, User as UserIcon } from "lucide-react";
+import { Plus, TrendingUp, Users, Clock, Trophy, LogOut, User as UserIcon, BarChart3 } from "lucide-react";
+import { Link } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   DropdownMenu,
@@ -116,6 +117,13 @@ export default function Dashboard() {
             </div>
 
             <div className="flex items-center gap-3">
+              <Link href="/analytics">
+                <Button variant="outline" data-testid="button-analytics">
+                  <BarChart3 className="h-4 w-4 mr-2" />
+                  Analytics
+                </Button>
+              </Link>
+              
               <Button onClick={() => setOwnerDialogOpen(true)} data-testid="button-add-owner">
                 <Plus className="h-4 w-4 mr-2" />
                 Add Owner

@@ -289,6 +289,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== ANALYTICS ROUTES =====
+  
+  app.get("/api/analytics", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const analytics = await storage.getAnalytics(userId);
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching analytics:", error);
+      res.status(500).json({ message: "Failed to fetch analytics" });
+    }
+  });
+
   // ===== TASK ROUTES =====
   
   app.post("/api/tasks", isAuthenticated, async (req: any, res) => {

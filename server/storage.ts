@@ -13,7 +13,7 @@ import {
   type OwnerWithTasks,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, or, like, inArray } from "drizzle-orm";
+import { eq, and, or, like, inArray, sql, count, lt } from "drizzle-orm";
 
 export interface IStorage {
   // User operations
@@ -38,6 +38,20 @@ export interface IStorage {
   // Task operations
   createTask(task: InsertTask): Promise<Task>;
   updateTask(id: string, task: UpdateTask): Promise<Task | undefined>;
+
+  // Analytics operations
+  getAnalytics(userId: string): Promise<{
+    totalOwners: number;
+    ownersByStage: Record<string, number>;
+    ownersBySource: Record<string, number>;
+    conversionRate: number;
+    ownersOverTime: Array<{ date: string; count: number }>;
+    tasksStats: {
+      total: number;
+      completed: number;
+      overdue: number;
+    };
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -212,6 +226,82 @@ export class DatabaseStorage implements IStorage {
       .where(eq(tasks.id, id))
       .returning();
     return task;
+  }
+
+  // Analytics operations
+  async getAnalytics(userId: string) {
+    // Get all owners for the user
+    const allOwners = await db.select().from(owners).where(eq(owners.userId, userId));
+    
+    // Calculate total owners
+    const totalOwners = allOwners.length;
+    
+    // Calculate owners by stage
+    const ownersByStage: Record<string, number> = {};
+    allOwners.forEach(owner => {
+      ownersByStage[owner.pipelineStage] = (ownersByStage[owner.pipelineStage] || 0) + 1;
+    });
+    
+    // Calculate owners by source
+    const ownersBySource: Record<string, number> = {};
+    allOwners.forEach(owner => {
+      const source = owner.leadSource || 'Unknown';
+      ownersBySource[source] = (ownersBySource[source] || 0) + 1;
+    });
+    
+    // Calculate conversion rate
+    const wonCount = ownersByStage['Won'] || 0;
+    const lostCount = ownersByStage['Lost'] || 0;
+    const totalCompleted = wonCount + lostCount;
+    const conversionRate = totalCompleted > 0 ? (wonCount / totalCompleted) * 100 : 0;
+    
+    // Calculate owners over time (last 30 days)
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    
+    const ownersOverTime: Array<{ date: string; count: number }> = [];
+    const dailyCounts: Record<string, number> = {};
+    
+    allOwners.forEach(owner => {
+      if (owner.createdAt && owner.createdAt >= thirtyDaysAgo) {
+        const dateStr = owner.createdAt.toISOString().split('T')[0];
+        dailyCounts[dateStr] = (dailyCounts[dateStr] || 0) + 1;
+      }
+    });
+    
+    // Fill in missing dates with 0
+    for (let i = 29; i >= 0; i--) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      const dateStr = date.toISOString().split('T')[0];
+      ownersOverTime.push({
+        date: dateStr,
+        count: dailyCounts[dateStr] || 0,
+      });
+    }
+    
+    // Get tasks for all owners
+    const ownerIds = allOwners.map(o => o.id);
+    const allTasks = ownerIds.length > 0 
+      ? await db.select().from(tasks).where(inArray(tasks.ownerId, ownerIds))
+      : [];
+    
+    // Calculate task stats
+    const completedTasks = allTasks.filter(t => t.isCompleted).length;
+    const overdueTasks = allTasks.filter(t => !t.isCompleted && t.dueDate < new Date()).length;
+    
+    return {
+      totalOwners,
+      ownersByStage,
+      ownersBySource,
+      conversionRate,
+      ownersOverTime,
+      tasksStats: {
+        total: allTasks.length,
+        completed: completedTasks,
+        overdue: overdueTasks,
+      },
+    };
   }
 }
 
