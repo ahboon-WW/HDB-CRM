@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -9,6 +9,7 @@ import { KanbanBoard } from "@/components/kanban-board";
 import { OwnerFormDialog } from "@/components/owner-form-dialog";
 import { type Owner, type Task, PipelineStage } from "@shared/schema";
 import { Plus, TrendingUp, Users, Clock, Trophy, LogOut, User as UserIcon } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,15 +29,25 @@ export default function Dashboard() {
     queryKey: ["/api/owners"],
   });
 
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", "/api/auth/logout", {});
+    },
+    onSuccess: () => {
+      queryClient.clear();
+      window.location.reload();
+    },
+  });
+
   useEffect(() => {
     if (ownersError && isUnauthorizedError(ownersError as Error)) {
       toast({
         title: "Unauthorized",
-        description: "You are logged out. Logging in again...",
+        description: "You are logged out. Please login again.",
         variant: "destructive",
       });
       setTimeout(() => {
-        window.location.href = "/api/login";
+        window.location.reload();
       }, 500);
     }
   }, [ownersError, toast]);
@@ -106,11 +117,13 @@ export default function Dashboard() {
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <a href="/api/logout" className="cursor-pointer" data-testid="button-logout">
-                      <LogOut className="h-4 w-4 mr-2" />
-                      Log out
-                    </a>
+                  <DropdownMenuItem 
+                    onClick={() => logoutMutation.mutate()} 
+                    className="cursor-pointer"
+                    data-testid="button-logout"
+                  >
+                    <LogOut className="h-4 w-4 mr-2" />
+                    Log out
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

@@ -1,8 +1,43 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Building2, Users, CheckCircle2, TrendingUp } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export default function Landing() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const { toast } = useToast();
+
+  const loginMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", "/api/auth/login", { email, password });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      toast({
+        title: "Success",
+        description: "Logged in successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        variant: "destructive",
+        title: "Login failed",
+        description: error.message || "Invalid credentials",
+      });
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    loginMutation.mutate();
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-16 max-w-7xl">
@@ -16,16 +51,55 @@ export default function Landing() {
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
             Streamline your HDB flat owner outreach. Track leads, manage follow-ups, and close more deals with confidence.
           </p>
-          <div className="pt-4">
-            <Button 
-              size="lg" 
-              onClick={() => window.location.href = "/api/login"}
-              className="text-base px-8"
-              data-testid="button-login"
-            >
-              Get Started
-            </Button>
-          </div>
+        </div>
+
+        <div className="max-w-md mx-auto mb-16">
+          <Card>
+            <CardHeader>
+              <CardTitle>Sign In</CardTitle>
+              <CardDescription>
+                Enter your credentials to access your CRM dashboard
+              </CardDescription>
+            </CardHeader>
+            <form onSubmit={handleSubmit}>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="admin@hdb-crm.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    data-testid="input-login-email"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="password">Password</Label>
+                  <Input
+                    id="password"
+                    type="password"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    data-testid="input-login-password"
+                  />
+                </div>
+              </CardContent>
+              <CardFooter>
+                <Button 
+                  type="submit" 
+                  className="w-full"
+                  disabled={loginMutation.isPending}
+                  data-testid="button-login"
+                >
+                  {loginMutation.isPending ? "Signing in..." : "Sign In"}
+                </Button>
+              </CardFooter>
+            </form>
+          </Card>
         </div>
 
         <div className="grid md:grid-cols-3 gap-6 mb-16">
@@ -62,7 +136,7 @@ export default function Landing() {
 
         <div className="text-center">
           <p className="text-sm text-muted-foreground mb-4">
-            Secure authentication powered by Replit
+            Secure authentication with encrypted passwords
           </p>
           <div className="flex flex-wrap justify-center gap-8 text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
