@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { KanbanBoard } from "@/components/kanban-board";
 import { OwnerFormDialog } from "@/components/owner-form-dialog";
+import { SearchFilters } from "@/components/search-filters";
 import { type Owner, type Task, PipelineStage } from "@shared/schema";
 import { Plus, TrendingUp, Users, Clock, Trophy, LogOut, User as UserIcon } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -24,9 +25,35 @@ export default function Dashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [ownerDialogOpen, setOwnerDialogOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<{ stages?: string[]; leadSources?: string[] }>({});
+
+  // Debounce search to avoid too many API calls
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
+  
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Build query string
+  const queryString = useMemo(() => {
+    const params = new URLSearchParams();
+    if (debouncedSearch) params.set("search", debouncedSearch);
+    if (filters.stages && filters.stages.length > 0) {
+      filters.stages.forEach(stage => params.append("stages", stage));
+    }
+    if (filters.leadSources && filters.leadSources.length > 0) {
+      filters.leadSources.forEach(source => params.append("leadSources", source));
+    }
+    const qs = params.toString();
+    return qs ? `?${qs}` : "";
+  }, [debouncedSearch, filters]);
 
   const { data: owners, error: ownersError } = useQuery<Owner[]>({
-    queryKey: ["/api/owners"],
+    queryKey: ["/api/owners", queryString],
   });
 
   const logoutMutation = useMutation({
@@ -184,13 +211,21 @@ export default function Dashboard() {
         </div>
 
         <div className="mb-6">
+          <SearchFilters 
+            onSearchChange={setSearch}
+            onFiltersChange={setFilters}
+            activeFilters={filters}
+          />
+        </div>
+
+        <div className="mb-6">
           <h2 className="text-2xl font-semibold mb-2">Sales Pipeline</h2>
           <p className="text-muted-foreground">
             Drag and drop owners between stages to track their progress
           </p>
         </div>
 
-        <KanbanBoard />
+        <KanbanBoard queryString={queryString} />
       </main>
 
       <OwnerFormDialog

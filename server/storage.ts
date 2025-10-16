@@ -13,7 +13,7 @@ import {
   type OwnerWithTasks,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, or, like, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // User operations
@@ -26,7 +26,11 @@ export interface IStorage {
   deleteUser(id: string): Promise<void>;
 
   // Owner operations
-  getOwners(userId: string): Promise<Owner[]>;
+  getOwners(userId: string, filters?: {
+    search?: string;
+    stages?: string[];
+    leadSources?: string[];
+  }): Promise<Owner[]>;
   getOwnerById(id: string, userId: string): Promise<OwnerWithTasks | undefined>;
   createOwner(owner: InsertOwner, userId: string): Promise<Owner>;
   updateOwner(id: string, owner: UpdateOwner, userId: string): Promise<Owner | undefined>;
@@ -116,8 +120,37 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Owner operations
-  async getOwners(userId: string): Promise<Owner[]> {
-    return await db.select().from(owners).where(eq(owners.userId, userId));
+  async getOwners(userId: string, filters?: {
+    search?: string;
+    stages?: string[];
+    leadSources?: string[];
+  }): Promise<Owner[]> {
+    const conditions: any[] = [eq(owners.userId, userId)];
+    
+    // Search filter (name, email, phone, address)
+    if (filters?.search) {
+      const searchTerm = `%${filters.search}%`;
+      conditions.push(
+        or(
+          like(owners.name, searchTerm),
+          like(owners.email, searchTerm),
+          like(owners.phone, searchTerm),
+          like(owners.propertyAddress, searchTerm)
+        )
+      );
+    }
+    
+    // Stage filter
+    if (filters?.stages && filters.stages.length > 0) {
+      conditions.push(inArray(owners.pipelineStage, filters.stages));
+    }
+    
+    // Lead source filter
+    if (filters?.leadSources && filters.leadSources.length > 0) {
+      conditions.push(inArray(owners.leadSource, filters.leadSources));
+    }
+    
+    return await db.select().from(owners).where(and(...conditions));
   }
 
   async getOwnerById(id: string, userId: string): Promise<OwnerWithTasks | undefined> {

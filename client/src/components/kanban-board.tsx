@@ -230,11 +230,15 @@ function PipelineColumn({ stage, owners }: PipelineColumnProps) {
   );
 }
 
-export function KanbanBoard() {
+interface KanbanBoardProps {
+  queryString?: string;
+}
+
+export function KanbanBoard({ queryString = "" }: KanbanBoardProps) {
   const { toast } = useToast();
 
   const { data: owners, isLoading, error } = useQuery<Owner[]>({
-    queryKey: ["/api/owners"],
+    queryKey: ["/api/owners", queryString],
   });
 
   if (error && isUnauthorizedError(error as Error)) {

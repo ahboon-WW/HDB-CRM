@@ -196,7 +196,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/owners", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;
-      const owners = await storage.getOwners(userId);
+      
+      // Parse query parameters for search and filters
+      const filters: any = {};
+      
+      if (req.query.search) {
+        filters.search = req.query.search as string;
+      }
+      
+      if (req.query.stages) {
+        filters.stages = Array.isArray(req.query.stages) 
+          ? req.query.stages 
+          : [req.query.stages];
+      }
+      
+      if (req.query.leadSources) {
+        filters.leadSources = Array.isArray(req.query.leadSources) 
+          ? req.query.leadSources 
+          : [req.query.leadSources];
+      }
+      
+      const owners = await storage.getOwners(userId, filters);
       res.json(owners);
     } catch (error) {
       console.error("Error fetching owners:", error);
