@@ -104,6 +104,7 @@ export const ownersRelations = relations(owners, ({ one, many }) => ({
     references: [users.id],
   }),
   tasks: many(tasks),
+  notes: many(notes),
 }));
 
 // Task table for follow-up reminders
@@ -125,6 +126,32 @@ export const tasksRelations = relations(tasks, ({ one }) => ({
   owner: one(owners, {
     fields: [tasks.ownerId],
     references: [owners.id],
+  }),
+}));
+
+// Notes table for owner comments
+export const notes = pgTable("notes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ownerId: varchar("owner_id").notNull().references(() => owners.id, { onDelete: 'cascade' }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  content: text("content").notNull(),
+  isPinned: boolean("is_pinned").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_notes_owner_id").on(table.ownerId),
+  index("idx_notes_user_id").on(table.userId),
+]);
+
+// Notes relations
+export const notesRelations = relations(notes, ({ one }) => ({
+  owner: one(owners, {
+    fields: [notes.ownerId],
+    references: [owners.id],
+  }),
+  user: one(users, {
+    fields: [notes.userId],
+    references: [users.id],
   }),
 }));
 
@@ -167,6 +194,27 @@ export const updateTaskSchema = createInsertSchema(tasks, {
   updatedAt: true,
 });
 
+export const insertNoteSchema = createInsertSchema(notes, {
+  content: z.string().min(1, "Content is required"),
+  isPinned: z.boolean().optional(),
+}).omit({
+  id: true,
+  userId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateNoteSchema = createInsertSchema(notes, {
+  content: z.string().min(1, "Content is required").optional(),
+  isPinned: z.boolean().optional(),
+}).omit({
+  id: true,
+  ownerId: true,
+  userId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // TypeScript types
 export type InsertOwner = z.infer<typeof insertOwnerSchema>;
 export type UpdateOwner = z.infer<typeof updateOwnerSchema>;
@@ -176,5 +224,10 @@ export type InsertTask = z.infer<typeof insertTaskSchema>;
 export type UpdateTask = z.infer<typeof updateTaskSchema>;
 export type Task = typeof tasks.$inferSelect;
 
-// Extended owner with tasks
+export type InsertNote = z.infer<typeof insertNoteSchema>;
+export type UpdateNote = z.infer<typeof updateNoteSchema>;
+export type Note = typeof notes.$inferSelect;
+
+// Extended owner with tasks and notes
 export type OwnerWithTasks = Owner & { tasks: Task[] };
+export type NoteWithUser = Note & { user: User };

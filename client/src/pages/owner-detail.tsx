@@ -26,6 +26,7 @@ import {
 import { format, isPast } from "date-fns";
 import { OwnerFormDialog } from "@/components/owner-form-dialog";
 import { TaskFormDialog } from "@/components/task-form-dialog";
+import { NotesSection } from "@/components/notes-section";
 
 const stageConfig = {
   [PipelineStage.NEW_LEAD]: { color: "text-chart-1", bgColor: "bg-chart-1/10" },
@@ -327,6 +328,8 @@ export default function OwnerDetail() {
               )}
             </div>
           </Card>
+
+          <NotesSection ownerId={ownerId} />
         </div>
       </div>
 

@@ -7,6 +7,8 @@ import {
   updateOwnerSchema, 
   insertTaskSchema, 
   updateTaskSchema,
+  insertNoteSchema,
+  updateNoteSchema,
   loginSchema,
   createUserSchema,
   UserRole
@@ -354,6 +356,95 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error updating task:", error);
       res.status(500).json({ message: "Failed to update task" });
+    }
+  });
+
+  // ===== NOTE ROUTES =====
+  
+  app.get("/api/owners/:ownerId/notes", isAuthenticated, async (req: any, res) => {
+    try {
+      const { ownerId } = req.params;
+      const userId = req.user.id;
+      
+      // Verify the owner belongs to the user
+      const owner = await storage.getOwnerById(ownerId, userId);
+      if (!owner) {
+        return res.status(404).json({ message: "Owner not found" });
+      }
+      
+      const notes = await storage.getNotesByOwnerId(ownerId);
+      res.json(notes);
+    } catch (error) {
+      console.error("Error fetching notes:", error);
+      res.status(500).json({ message: "Failed to fetch notes" });
+    }
+  });
+
+  app.post("/api/owners/:ownerId/notes", isAuthenticated, async (req: any, res) => {
+    try {
+      const { ownerId } = req.params;
+      const userId = req.user.id;
+      
+      // Verify the owner belongs to the user
+      const owner = await storage.getOwnerById(ownerId, userId);
+      if (!owner) {
+        return res.status(404).json({ message: "Owner not found" });
+      }
+      
+      // Validate request body (content and optional isPinned)
+      const validatedData = insertNoteSchema.omit({ ownerId: true }).parse(req.body);
+      
+      const note = await storage.createNote({ ...validatedData, ownerId }, userId);
+      res.status(201).json(note);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ 
+          message: "Validation error", 
+          errors: error.errors 
+        });
+      }
+      console.error("Error creating note:", error);
+      res.status(500).json({ message: "Failed to create note" });
+    }
+  });
+
+  app.put("/api/notes/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user.id;
+      
+      // Validate request body
+      const validatedData = updateNoteSchema.parse(req.body);
+      
+      const note = await storage.updateNote(id, validatedData, userId);
+      
+      if (!note) {
+        return res.status(404).json({ message: "Note not found or you don't have permission" });
+      }
+      
+      res.json(note);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ 
+          message: "Validation error", 
+          errors: error.errors 
+        });
+      }
+      console.error("Error updating note:", error);
+      res.status(500).json({ message: "Failed to update note" });
+    }
+  });
+
+  app.delete("/api/notes/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const userId = req.user.id;
+      
+      await storage.deleteNote(id, userId);
+      res.json({ message: "Note deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting note:", error);
+      res.status(500).json({ message: "Failed to delete note" });
     }
   });
 

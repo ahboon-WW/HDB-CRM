@@ -2,6 +2,7 @@ import {
   users,
   owners,
   tasks,
+  notes,
   type User,
   type UpsertUser,
   type Owner,
@@ -11,6 +12,10 @@ import {
   type InsertTask,
   type UpdateTask,
   type OwnerWithTasks,
+  type Note,
+  type InsertNote,
+  type UpdateNote,
+  type NoteWithUser,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, like, inArray, sql, count, lt } from "drizzle-orm";
@@ -38,6 +43,12 @@ export interface IStorage {
   // Task operations
   createTask(task: InsertTask): Promise<Task>;
   updateTask(id: string, task: UpdateTask): Promise<Task | undefined>;
+
+  // Note operations
+  getNotesByOwnerId(ownerId: string): Promise<NoteWithUser[]>;
+  createNote(note: InsertNote, userId: string): Promise<Note>;
+  updateNote(id: string, note: UpdateNote, userId: string): Promise<Note | undefined>;
+  deleteNote(id: string, userId: string): Promise<void>;
 
   // Analytics operations
   getAnalytics(userId: string): Promise<{
@@ -226,6 +237,61 @@ export class DatabaseStorage implements IStorage {
       .where(eq(tasks.id, id))
       .returning();
     return task;
+  }
+
+  // Note operations
+  async getNotesByOwnerId(ownerId: string): Promise<NoteWithUser[]> {
+    const ownerNotes = await db
+      .select({
+        note: notes,
+        user: {
+          id: users.id,
+          email: users.email,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          profileImageUrl: users.profileImageUrl,
+          role: users.role,
+          isActive: users.isActive,
+          createdAt: users.createdAt,
+          updatedAt: users.updatedAt,
+        },
+      })
+      .from(notes)
+      .innerJoin(users, eq(notes.userId, users.id))
+      .where(eq(notes.ownerId, ownerId))
+      .orderBy(notes.createdAt);
+
+    return ownerNotes.map((row) => ({
+      ...row.note,
+      user: row.user,
+    }));
+  }
+
+  async createNote(noteData: InsertNote, userId: string): Promise<Note> {
+    const [note] = await db
+      .insert(notes)
+      .values({
+        ...noteData,
+        userId,
+      })
+      .returning();
+    return note;
+  }
+
+  async updateNote(id: string, noteData: UpdateNote, userId: string): Promise<Note | undefined> {
+    const [note] = await db
+      .update(notes)
+      .set({
+        ...noteData,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(notes.id, id), eq(notes.userId, userId)))
+      .returning();
+    return note;
+  }
+
+  async deleteNote(id: string, userId: string): Promise<void> {
+    await db.delete(notes).where(and(eq(notes.id, id), eq(notes.userId, userId)));
   }
 
   // Analytics operations
