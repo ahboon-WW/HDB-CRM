@@ -208,9 +208,15 @@ Defined as const enum for type safety:
 ### Search & Filtering
 - Real-time search across owner names, emails, and phone numbers
 - Debounced search input (300ms) to optimize API calls
-- Multi-select filters for pipeline stages and lead sources
+- Multi-select filters for:
+  - Pipeline stages (New Lead, Contacted, Proposal Sent, etc.)
+  - Lead sources (Referral, Cold Call, Website, Social Media, Advertisement, Walk-in)
+  - Tags (custom user-created tags with color indicators)
+- Senior Living Candidate boolean filter for specialized targeting
 - Filter state synchronized with frontend, applied on backend
-- Results count display
+- Tag filtering uses JOIN query with ownerTags junction table
+- Results count display with active filter badges
+- Clear all filters button to reset view
 
 ### Analytics Dashboard
 - Conversion rate tracking by pipeline stage
