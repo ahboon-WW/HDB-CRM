@@ -62,17 +62,9 @@ export function OwnerFormDialog({ open, onOpenChange, owner, mode }: OwnerFormDi
     },
   });
 
-  // Auto-populate district when postal code or address changes
+  // Auto-populate district when postal code changes
   const handlePostalCodeChange = (postalCode: string) => {
-    const district = autoPopulateDistrict(postalCode, form.getValues("propertyAddress"));
-    if (district) {
-      form.setValue("district", district);
-    }
-  };
-
-  const handleAddressChange = (address: string) => {
-    const postalCode = form.getValues("postalCode");
-    const district = autoPopulateDistrict(postalCode, address);
+    const district = autoPopulateDistrict(postalCode);
     if (district) {
       form.setValue("district", district);
     }
@@ -216,19 +208,15 @@ export function OwnerFormDialog({ open, onOpenChange, owner, mode }: OwnerFormDi
                   <FormLabel>Property Address *</FormLabel>
                   <FormControl>
                     <Textarea 
-                      placeholder="Blk 123 Example Street #12-345, Singapore 123456" 
+                      placeholder="Blk 123 Example Street #12-345" 
                       className="resize-none"
                       rows={3}
                       data-testid="input-owner-address"
                       {...field}
-                      onChange={(e) => {
-                        field.onChange(e);
-                        handleAddressChange(e.target.value);
-                      }}
                     />
                   </FormControl>
                   <FormDescription>
-                    Include postal code in address for automatic district mapping
+                    Enter street address without postal code
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

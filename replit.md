@@ -208,16 +208,16 @@ Defined as const enum for type safety:
 
 ### Postal Code to District Mapping
 - Automatic district assignment based on Singapore postal codes
-- Postal code field (6-digit Singapore postal code format)
+- Separate postal code field (6-digit Singapore postal code format)
+- Property address field for street address only (postal code entered separately)
 - District auto-population using first 2 digits of postal code (sector mapping)
-- Smart extraction: Can detect postal code from property address text
 - Comprehensive mapping covering all Singapore districts:
   - Central Area (Raffles Place, Marina, Tanjong Pagar, etc.)
   - East (Bedok, Katong, Geylang, Changi, Tampines, Pasir Ris)
   - West (Jurong, Clementi, Bukit Panjang)
   - North (Woodlands, Yishun, Sembawang, Seletar)
   - Central regions (Orchard, Novena, Bishan, Ang Mo Kio, etc.)
-- Real-time auto-fill: District updates as user types postal code or address
+- Real-time auto-fill: District updates as user types postal code
 - Fallback to manual entry if postal code not recognized
 - Utility functions: `mapPostalCodeToDistrict()`, `extractPostalCode()`, `autoPopulateDistrict()`
 
