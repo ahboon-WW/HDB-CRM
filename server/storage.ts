@@ -54,10 +54,12 @@ export interface IStorage {
     leadSources?: string[];
     tags?: string[];
     seniorLiving?: boolean;
+    districts?: string[];
   }): Promise<Owner[]>;
   getOwnerById(id: string, userId: string): Promise<OwnerWithTasks | undefined>;
   createOwner(owner: InsertOwner, userId: string): Promise<Owner>;
   updateOwner(id: string, owner: UpdateOwner, userId: string): Promise<Owner | undefined>;
+  getUniqueDistricts(userId: string): Promise<string[]>;
 
   // Task operations
   createTask(task: InsertTask): Promise<Task>;
@@ -206,6 +208,7 @@ export class DatabaseStorage implements IStorage {
     leadSources?: string[];
     tags?: string[];
     seniorLiving?: boolean;
+    districts?: string[];
   }): Promise<Owner[]> {
     const conditions: any[] = [eq(owners.userId, userId)];
     
@@ -232,6 +235,11 @@ export class DatabaseStorage implements IStorage {
       conditions.push(inArray(owners.leadSource, filters.leadSources));
     }
     
+    // District filter
+    if (filters?.districts && filters.districts.length > 0) {
+      conditions.push(inArray(owners.district, filters.districts));
+    }
+    
     // Senior living candidate filter
     if (filters?.seniorLiving) {
       conditions.push(eq(owners.isSeniorLivingCandidate, true));
@@ -256,6 +264,21 @@ export class DatabaseStorage implements IStorage {
     }
     
     return await db.select().from(owners).where(and(...conditions));
+  }
+
+  async getUniqueDistricts(userId: string): Promise<string[]> {
+    const result = await db
+      .selectDistinct({ district: owners.district })
+      .from(owners)
+      .where(and(
+        eq(owners.userId, userId),
+        sql`${owners.district} IS NOT NULL AND ${owners.district} != ''`
+      ));
+    
+    return result
+      .map(row => row.district)
+      .filter((d): d is string => d !== null && d !== '')
+      .sort();
   }
 
   async getOwnerById(id: string, userId: string): Promise<OwnerWithTasks | undefined> {

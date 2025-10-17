@@ -18,12 +18,14 @@ interface SearchFiltersProps {
     stages?: string[]; 
     leadSources?: string[]; 
     tags?: string[];
+    districts?: string[];
     seniorLiving?: boolean;
   }) => void;
   activeFilters: { 
     stages?: string[]; 
     leadSources?: string[];
     tags?: string[];
+    districts?: string[];
     seniorLiving?: boolean;
   };
 }
@@ -35,11 +37,17 @@ export function SearchFilters({ onSearchChange, onFiltersChange, activeFilters }
   const [selectedStages, setSelectedStages] = useState<string[]>(activeFilters.stages || []);
   const [selectedSources, setSelectedSources] = useState<string[]>(activeFilters.leadSources || []);
   const [selectedTags, setSelectedTags] = useState<string[]>(activeFilters.tags || []);
+  const [selectedDistricts, setSelectedDistricts] = useState<string[]>(activeFilters.districts || []);
   const [seniorLivingOnly, setSeniorLivingOnly] = useState<boolean>(activeFilters.seniorLiving || false);
 
   // Fetch available tags
   const { data: tags = [] } = useQuery<Tag[]>({
     queryKey: ["/api/tags"],
+  });
+
+  // Fetch available districts
+  const { data: districts = [] } = useQuery<string[]>({
+    queryKey: ["/api/owners/districts/unique"],
   });
 
   const handleSearchChange = (value: string) => {
@@ -71,6 +79,14 @@ export function SearchFilters({ onSearchChange, onFiltersChange, activeFilters }
     onFiltersChange({ ...activeFilters, tags: newTags.length > 0 ? newTags : undefined });
   };
 
+  const handleDistrictToggle = (district: string) => {
+    const newDistricts = selectedDistricts.includes(district)
+      ? selectedDistricts.filter(d => d !== district)
+      : [...selectedDistricts, district];
+    setSelectedDistricts(newDistricts);
+    onFiltersChange({ ...activeFilters, districts: newDistricts.length > 0 ? newDistricts : undefined });
+  };
+
   const handleSeniorLivingToggle = () => {
     const newValue = !seniorLivingOnly;
     setSeniorLivingOnly(newValue);
@@ -81,14 +97,15 @@ export function SearchFilters({ onSearchChange, onFiltersChange, activeFilters }
     setSelectedStages([]);
     setSelectedSources([]);
     setSelectedTags([]);
+    setSelectedDistricts([]);
     setSeniorLivingOnly(false);
     setSearch("");
     onSearchChange("");
     onFiltersChange({});
   };
 
-  const hasActiveFilters = selectedStages.length > 0 || selectedSources.length > 0 || selectedTags.length > 0 || seniorLivingOnly || search.length > 0;
-  const filterCount = selectedStages.length + selectedSources.length + selectedTags.length + (seniorLivingOnly ? 1 : 0);
+  const hasActiveFilters = selectedStages.length > 0 || selectedSources.length > 0 || selectedTags.length > 0 || selectedDistricts.length > 0 || seniorLivingOnly || search.length > 0;
+  const filterCount = selectedStages.length + selectedSources.length + selectedTags.length + selectedDistricts.length + (seniorLivingOnly ? 1 : 0);
 
   return (
     <div className="flex items-center gap-2">
@@ -200,6 +217,32 @@ export function SearchFilters({ onSearchChange, onFiltersChange, activeFilters }
                             style={{ backgroundColor: tag.color }}
                           />
                           {tag.name}
+                        </label>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium mb-2 block">District</Label>
+                <div className="space-y-2">
+                  {districts.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No districts available</p>
+                  ) : (
+                    districts.map((district) => (
+                      <div key={district} className="flex items-center space-x-2">
+                        <Checkbox
+                          id={`district-${district}`}
+                          checked={selectedDistricts.includes(district)}
+                          onCheckedChange={() => handleDistrictToggle(district)}
+                          data-testid={`checkbox-district-${district.toLowerCase().replace(/\s+/g, '-')}`}
+                        />
+                        <label
+                          htmlFor={`district-${district}`}
+                          className="text-sm cursor-pointer"
+                        >
+                          {district}
                         </label>
                       </div>
                     ))

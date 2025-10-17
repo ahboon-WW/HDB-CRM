@@ -220,7 +220,8 @@ export function OwnerFormDialog({ open, onOpenChange, owner, mode }: OwnerFormDi
                     <Input 
                       placeholder="e.g., Jurong, Tampines, Bedok" 
                       data-testid="input-owner-district"
-                      {...field} 
+                      {...field}
+                      value={field.value || ""}
                     />
                   </FormControl>
                   <FormMessage />

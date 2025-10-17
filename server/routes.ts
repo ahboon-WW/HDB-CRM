@@ -228,6 +228,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           : [req.query.tags];
       }
       
+      if (req.query.districts) {
+        filters.districts = Array.isArray(req.query.districts) 
+          ? req.query.districts 
+          : [req.query.districts];
+      }
+      
       if (req.query.seniorLiving === 'true') {
         filters.seniorLiving = true;
       }
@@ -302,6 +308,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error updating owner:", error);
       res.status(500).json({ message: "Failed to update owner" });
+    }
+  });
+
+  // Get unique districts for filtering
+  app.get("/api/owners/districts/unique", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const districts = await storage.getUniqueDistricts(userId);
+      res.json(districts);
+    } catch (error) {
+      console.error("Error fetching districts:", error);
+      res.status(500).json({ message: "Failed to fetch districts" });
     }
   });
 

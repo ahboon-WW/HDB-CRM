@@ -33,6 +33,7 @@ export default function Dashboard() {
     stages?: string[]; 
     leadSources?: string[];
     tags?: string[];
+    districts?: string[];
     seniorLiving?: boolean;
   }>({});
 
@@ -58,6 +59,9 @@ export default function Dashboard() {
     }
     if (filters.tags && filters.tags.length > 0) {
       filters.tags.forEach(tag => params.append("tags", tag));
+    }
+    if (filters.districts && filters.districts.length > 0) {
+      filters.districts.forEach(district => params.append("districts", district));
     }
     if (filters.seniorLiving) {
       params.set("seniorLiving", "true");
