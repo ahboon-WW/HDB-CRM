@@ -35,6 +35,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { insertOwnerSchema, PipelineStage, type Owner, type InsertOwner } from "@shared/schema";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { Loader2 } from "lucide-react";
+import { autoPopulateDistrict } from "@shared/postalCodeMapping";
 
 interface OwnerFormDialogProps {
   open: boolean;
@@ -53,12 +54,29 @@ export function OwnerFormDialog({ open, onOpenChange, owner, mode }: OwnerFormDi
       phone: owner?.phone || "",
       email: owner?.email || "",
       propertyAddress: owner?.propertyAddress || "",
+      postalCode: owner?.postalCode || "",
       district: owner?.district || "",
       leadSource: owner?.leadSource || "",
       pipelineStage: owner?.pipelineStage || PipelineStage.NEW_LEAD,
       isSeniorLivingCandidate: owner?.isSeniorLivingCandidate || false,
     },
   });
+
+  // Auto-populate district when postal code or address changes
+  const handlePostalCodeChange = (postalCode: string) => {
+    const district = autoPopulateDistrict(postalCode, form.getValues("propertyAddress"));
+    if (district) {
+      form.setValue("district", district);
+    }
+  };
+
+  const handleAddressChange = (address: string) => {
+    const postalCode = form.getValues("postalCode");
+    const district = autoPopulateDistrict(postalCode, address);
+    if (district) {
+      form.setValue("district", district);
+    }
+  };
 
   const mutation = useMutation({
     mutationFn: async (data: InsertOwner) => {
@@ -202,32 +220,71 @@ export function OwnerFormDialog({ open, onOpenChange, owner, mode }: OwnerFormDi
                       className="resize-none"
                       rows={3}
                       data-testid="input-owner-address"
-                      {...field} 
+                      {...field}
+                      onChange={(e) => {
+                        field.onChange(e);
+                        handleAddressChange(e.target.value);
+                      }}
                     />
                   </FormControl>
+                  <FormDescription>
+                    Include postal code in address for automatic district mapping
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
 
-            <FormField
-              control={form.control}
-              name="district"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>District</FormLabel>
-                  <FormControl>
-                    <Input 
-                      placeholder="e.g., Jurong, Tampines, Bedok" 
-                      data-testid="input-owner-district"
-                      {...field}
-                      value={field.value || ""}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <div className="grid md:grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="postalCode"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Postal Code</FormLabel>
+                    <FormControl>
+                      <Input 
+                        placeholder="123456" 
+                        maxLength={6}
+                        data-testid="input-owner-postal-code"
+                        {...field}
+                        value={field.value || ""}
+                        onChange={(e) => {
+                          field.onChange(e);
+                          handlePostalCodeChange(e.target.value);
+                        }}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      6-digit Singapore postal code (auto-fills district)
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="district"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>District</FormLabel>
+                    <FormControl>
+                      <Input 
+                        placeholder="Auto-populated from postal code" 
+                        data-testid="input-owner-district"
+                        {...field}
+                        value={field.value || ""}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      Automatically filled from postal code
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
             <div className="grid md:grid-cols-2 gap-4">
               <FormField
