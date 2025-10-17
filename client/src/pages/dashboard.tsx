@@ -29,7 +29,12 @@ export default function Dashboard() {
   const [ownerDialogOpen, setOwnerDialogOpen] = useState(false);
   const [tagDialogOpen, setTagDialogOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<{ stages?: string[]; leadSources?: string[] }>({});
+  const [filters, setFilters] = useState<{ 
+    stages?: string[]; 
+    leadSources?: string[];
+    tags?: string[];
+    seniorLiving?: boolean;
+  }>({});
 
   // Debounce search to avoid too many API calls
   const [debouncedSearch, setDebouncedSearch] = useState(search);
@@ -50,6 +55,12 @@ export default function Dashboard() {
     }
     if (filters.leadSources && filters.leadSources.length > 0) {
       filters.leadSources.forEach(source => params.append("leadSources", source));
+    }
+    if (filters.tags && filters.tags.length > 0) {
+      filters.tags.forEach(tag => params.append("tags", tag));
+    }
+    if (filters.seniorLiving) {
+      params.set("seniorLiving", "true");
     }
     const qs = params.toString();
     return qs ? `?${qs}` : "";

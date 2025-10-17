@@ -52,6 +52,8 @@ export interface IStorage {
     search?: string;
     stages?: string[];
     leadSources?: string[];
+    tags?: string[];
+    seniorLiving?: boolean;
   }): Promise<Owner[]>;
   getOwnerById(id: string, userId: string): Promise<OwnerWithTasks | undefined>;
   createOwner(owner: InsertOwner, userId: string): Promise<Owner>;
@@ -202,6 +204,8 @@ export class DatabaseStorage implements IStorage {
     search?: string;
     stages?: string[];
     leadSources?: string[];
+    tags?: string[];
+    seniorLiving?: boolean;
   }): Promise<Owner[]> {
     const conditions: any[] = [eq(owners.userId, userId)];
     
@@ -226,6 +230,29 @@ export class DatabaseStorage implements IStorage {
     // Lead source filter
     if (filters?.leadSources && filters.leadSources.length > 0) {
       conditions.push(inArray(owners.leadSource, filters.leadSources));
+    }
+    
+    // Senior living candidate filter
+    if (filters?.seniorLiving) {
+      conditions.push(eq(owners.isSeniorLivingCandidate, true));
+    }
+    
+    // If filtering by tags, we need to join with ownerTags table
+    if (filters?.tags && filters.tags.length > 0) {
+      // Get owner IDs that have any of the selected tags
+      const ownersWithTags = await db
+        .selectDistinct({ ownerId: ownerTags.ownerId })
+        .from(ownerTags)
+        .where(inArray(ownerTags.tagId, filters.tags));
+      
+      const ownerIds = ownersWithTags.map(row => row.ownerId);
+      
+      if (ownerIds.length > 0) {
+        conditions.push(inArray(owners.id, ownerIds));
+      } else {
+        // No owners match the tag filter, return empty array
+        return [];
+      }
     }
     
     return await db.select().from(owners).where(and(...conditions));

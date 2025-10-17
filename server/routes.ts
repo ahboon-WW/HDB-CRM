@@ -222,6 +222,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           : [req.query.leadSources];
       }
       
+      if (req.query.tags) {
+        filters.tags = Array.isArray(req.query.tags) 
+          ? req.query.tags 
+          : [req.query.tags];
+      }
+      
+      if (req.query.seniorLiving === 'true') {
+        filters.seniorLiving = true;
+      }
+      
       const owners = await storage.getOwners(userId, filters);
       res.json(owners);
     } catch (error) {

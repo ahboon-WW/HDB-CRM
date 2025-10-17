@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, Filter, X } from "lucide-react";
@@ -9,12 +10,22 @@ import {
 } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { PipelineStage } from "@shared/schema";
+import { PipelineStage, type Tag } from "@shared/schema";
 
 interface SearchFiltersProps {
   onSearchChange: (search: string) => void;
-  onFiltersChange: (filters: { stages?: string[]; leadSources?: string[] }) => void;
-  activeFilters: { stages?: string[]; leadSources?: string[] };
+  onFiltersChange: (filters: { 
+    stages?: string[]; 
+    leadSources?: string[]; 
+    tags?: string[];
+    seniorLiving?: boolean;
+  }) => void;
+  activeFilters: { 
+    stages?: string[]; 
+    leadSources?: string[];
+    tags?: string[];
+    seniorLiving?: boolean;
+  };
 }
 
 const LEAD_SOURCES = ["Referral", "Cold Call", "Website", "Social Media", "Advertisement", "Walk-in"];
@@ -23,6 +34,13 @@ export function SearchFilters({ onSearchChange, onFiltersChange, activeFilters }
   const [search, setSearch] = useState("");
   const [selectedStages, setSelectedStages] = useState<string[]>(activeFilters.stages || []);
   const [selectedSources, setSelectedSources] = useState<string[]>(activeFilters.leadSources || []);
+  const [selectedTags, setSelectedTags] = useState<string[]>(activeFilters.tags || []);
+  const [seniorLivingOnly, setSeniorLivingOnly] = useState<boolean>(activeFilters.seniorLiving || false);
+
+  // Fetch available tags
+  const { data: tags = [] } = useQuery<Tag[]>({
+    queryKey: ["/api/tags"],
+  });
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
@@ -45,16 +63,32 @@ export function SearchFilters({ onSearchChange, onFiltersChange, activeFilters }
     onFiltersChange({ ...activeFilters, leadSources: newSources.length > 0 ? newSources : undefined });
   };
 
+  const handleTagToggle = (tagId: string) => {
+    const newTags = selectedTags.includes(tagId)
+      ? selectedTags.filter(t => t !== tagId)
+      : [...selectedTags, tagId];
+    setSelectedTags(newTags);
+    onFiltersChange({ ...activeFilters, tags: newTags.length > 0 ? newTags : undefined });
+  };
+
+  const handleSeniorLivingToggle = () => {
+    const newValue = !seniorLivingOnly;
+    setSeniorLivingOnly(newValue);
+    onFiltersChange({ ...activeFilters, seniorLiving: newValue || undefined });
+  };
+
   const clearAllFilters = () => {
     setSelectedStages([]);
     setSelectedSources([]);
+    setSelectedTags([]);
+    setSeniorLivingOnly(false);
     setSearch("");
     onSearchChange("");
     onFiltersChange({});
   };
 
-  const hasActiveFilters = selectedStages.length > 0 || selectedSources.length > 0 || search.length > 0;
-  const filterCount = selectedStages.length + selectedSources.length;
+  const hasActiveFilters = selectedStages.length > 0 || selectedSources.length > 0 || selectedTags.length > 0 || seniorLivingOnly || search.length > 0;
+  const filterCount = selectedStages.length + selectedSources.length + selectedTags.length + (seniorLivingOnly ? 1 : 0);
 
   return (
     <div className="flex items-center gap-2">
@@ -140,6 +174,54 @@ export function SearchFilters({ onSearchChange, onFiltersChange, activeFilters }
                       </label>
                     </div>
                   ))}
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium mb-2 block">Tags</Label>
+                <div className="space-y-2">
+                  {tags.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No tags created yet</p>
+                  ) : (
+                    tags.map((tag) => (
+                      <div key={tag.id} className="flex items-center space-x-2">
+                        <Checkbox
+                          id={`tag-${tag.id}`}
+                          checked={selectedTags.includes(tag.id)}
+                          onCheckedChange={() => handleTagToggle(tag.id)}
+                          data-testid={`checkbox-tag-${tag.id}`}
+                        />
+                        <label
+                          htmlFor={`tag-${tag.id}`}
+                          className="text-sm cursor-pointer flex items-center gap-2"
+                        >
+                          <span 
+                            className="w-3 h-3 rounded-sm" 
+                            style={{ backgroundColor: tag.color }}
+                          />
+                          {tag.name}
+                        </label>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <Label className="text-sm font-medium mb-2 block">Special Filters</Label>
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="senior-living"
+                    checked={seniorLivingOnly}
+                    onCheckedChange={handleSeniorLivingToggle}
+                    data-testid="checkbox-senior-living"
+                  />
+                  <label
+                    htmlFor="senior-living"
+                    className="text-sm cursor-pointer"
+                  >
+                    Senior Living Candidates Only
+                  </label>
                 </div>
               </div>
             </div>
