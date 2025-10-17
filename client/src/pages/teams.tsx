@@ -46,11 +46,21 @@ const teamFormSchema = z.object({
   name: z.string().min(1, "Team name is required"),
 });
 
+const userFormSchema = z.object({
+  email: z.string().email("Invalid email"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+  firstName: z.string().min(1, "First name is required"),
+  lastName: z.string().min(1, "Last name is required"),
+  role: z.enum(["admin", "manager", "user"]).optional(),
+});
+
 type TeamFormValues = z.infer<typeof teamFormSchema>;
+type UserFormValues = z.infer<typeof userFormSchema>;
 
 export default function Teams() {
   const { toast } = useToast();
   const [teamDialogOpen, setTeamDialogOpen] = useState(false);
+  const [userDialogOpen, setUserDialogOpen] = useState(false);
   const [memberDialogOpen, setMemberDialogOpen] = useState(false);
   const [selectedTeam, setSelectedTeam] = useState<TeamWithUsers | null>(null);
 
@@ -62,10 +72,21 @@ export default function Teams() {
     queryKey: ["/api/users"],
   });
 
-  const form = useForm<TeamFormValues>({
+  const teamForm = useForm<TeamFormValues>({
     resolver: zodResolver(teamFormSchema),
     defaultValues: {
       name: "",
+    },
+  });
+
+  const userForm = useForm<UserFormValues>({
+    resolver: zodResolver(userFormSchema),
+    defaultValues: {
+      email: "",
+      password: "",
+      firstName: "",
+      lastName: "",
+      role: "user",
     },
   });
 
@@ -80,13 +101,35 @@ export default function Teams() {
         description: "Team created successfully",
       });
       setTeamDialogOpen(false);
-      form.reset();
+      teamForm.reset();
     },
     onError: (error: Error) => {
       toast({
         variant: "destructive",
         title: "Error",
         description: error.message || "Failed to create team",
+      });
+    },
+  });
+
+  const createUserMutation = useMutation({
+    mutationFn: async (data: UserFormValues) => {
+      return apiRequest("POST", "/api/admin/users", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({
+        title: "Success",
+        description: "User created successfully",
+      });
+      setUserDialogOpen(false);
+      userForm.reset();
+    },
+    onError: (error: Error) => {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: error.message || "Failed to create user",
       });
     },
   });
@@ -152,8 +195,12 @@ export default function Teams() {
     },
   });
 
-  const onSubmit = (data: TeamFormValues) => {
+  const onTeamSubmit = (data: TeamFormValues) => {
     createTeamMutation.mutate(data);
+  };
+
+  const onUserSubmit = (data: UserFormValues) => {
+    createUserMutation.mutate(data);
   };
 
   const getAvailableUsers = (team: TeamWithUsers) => {
@@ -177,13 +224,22 @@ export default function Teams() {
           <h1 className="text-3xl font-bold tracking-tight">Teams</h1>
           <p className="text-muted-foreground">Manage teams and team members</p>
         </div>
-        <Button
-          onClick={() => setTeamDialogOpen(true)}
-          data-testid="button-create-team"
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Create Team
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            onClick={() => setUserDialogOpen(true)}
+            data-testid="button-create-user"
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Create User
+          </Button>
+          <Button
+            onClick={() => setTeamDialogOpen(true)}
+            data-testid="button-create-team"
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Create Team
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -272,10 +328,10 @@ export default function Teams() {
               Create a new team to organize your users
             </DialogDescription>
           </DialogHeader>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <Form {...teamForm}>
+            <form onSubmit={teamForm.handleSubmit(onTeamSubmit)} className="space-y-4">
               <FormField
-                control={form.control}
+                control={teamForm.control}
                 name="name"
                 render={({ field }) => (
                   <FormItem>
@@ -306,6 +362,133 @@ export default function Teams() {
                   data-testid="button-submit-team"
                 >
                   {createTeamMutation.isPending ? "Creating..." : "Create Team"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Create User Dialog */}
+      <Dialog open={userDialogOpen} onOpenChange={setUserDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create New User</DialogTitle>
+            <DialogDescription>
+              Create a new user account with email and password
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...userForm}>
+            <form onSubmit={userForm.handleSubmit(onUserSubmit)} className="space-y-4">
+              <FormField
+                control={userForm.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="email"
+                        placeholder="user@example.com"
+                        data-testid="input-user-email"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={userForm.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Password</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="password"
+                        placeholder="At least 8 characters"
+                        data-testid="input-user-password"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={userForm.control}
+                  name="firstName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>First Name</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="John"
+                          data-testid="input-user-firstname"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={userForm.control}
+                  name="lastName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Last Name</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Doe"
+                          data-testid="input-user-lastname"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <FormField
+                control={userForm.control}
+                name="role"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Role</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-user-role">
+                          <SelectValue placeholder="Select a role" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="user">User</SelectItem>
+                        <SelectItem value="manager">Manager</SelectItem>
+                        <SelectItem value="admin">Admin</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setUserDialogOpen(false)}
+                  data-testid="button-cancel-user"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={createUserMutation.isPending}
+                  data-testid="button-submit-user"
+                >
+                  {createUserMutation.isPending ? "Creating..." : "Create User"}
                 </Button>
               </DialogFooter>
             </form>
