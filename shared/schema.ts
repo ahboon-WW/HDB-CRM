@@ -89,6 +89,7 @@ export const owners = pgTable("owners", {
   phone: varchar("phone", { length: 50 }),
   email: varchar("email", { length: 255 }),
   propertyAddress: text("property_address").notNull(),
+  district: varchar("district", { length: 100 }),
   leadSource: varchar("lead_source", { length: 100 }),
   pipelineStage: varchar("pipeline_stage", { length: 50 }).notNull().default(PipelineStage.NEW_LEAD),
   isSeniorLivingCandidate: boolean("is_senior_living_candidate").notNull().default(false),
@@ -99,6 +100,7 @@ export const owners = pgTable("owners", {
   index("idx_owners_pipeline_stage").on(table.pipelineStage),
   index("idx_owners_team_id").on(table.teamId),
   index("idx_owners_assigned_user_id").on(table.assignedUserId),
+  index("idx_owners_district").on(table.district),
 ]);
 
 // Owner relations
