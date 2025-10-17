@@ -53,6 +53,7 @@ export function OwnerFormDialog({ open, onOpenChange, owner, mode }: OwnerFormDi
       phone: owner?.phone || "",
       email: owner?.email || "",
       propertyAddress: owner?.propertyAddress || "",
+      district: owner?.district || "",
       leadSource: owner?.leadSource || "",
       pipelineStage: owner?.pipelineStage || PipelineStage.NEW_LEAD,
       isSeniorLivingCandidate: owner?.isSeniorLivingCandidate || false,
@@ -201,6 +202,24 @@ export function OwnerFormDialog({ open, onOpenChange, owner, mode }: OwnerFormDi
                       className="resize-none"
                       rows={3}
                       data-testid="input-owner-address"
+                      {...field} 
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="district"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>District</FormLabel>
+                  <FormControl>
+                    <Input 
+                      placeholder="e.g., Jurong, Tampines, Bedok" 
+                      data-testid="input-owner-district"
                       {...field} 
                     />
                   </FormControl>
