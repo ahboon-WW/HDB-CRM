@@ -92,7 +92,7 @@ Preferred communication style: Simple, everyday language.
 - `owners` - HDB flat owner contacts
   - Belongs to userId (foreign key with cascade delete)
   - Contact fields: name, email, phone
-  - Property fields: propertyAddress, district
+  - Property fields: propertyAddress, postalCode (6-digit Singapore postal code), district (auto-populated from postal code)
   - Pipeline stage tracking with enum-like varchar
   - Lead source tracking
   - Senior living candidate boolean flag
@@ -206,6 +206,21 @@ Defined as const enum for type safety:
 - Navigation controls (previous/next/today buttons)
 - Route: `/calendar`
 
+### Postal Code to District Mapping
+- Automatic district assignment based on Singapore postal codes
+- Postal code field (6-digit Singapore postal code format)
+- District auto-population using first 2 digits of postal code (sector mapping)
+- Smart extraction: Can detect postal code from property address text
+- Comprehensive mapping covering all Singapore districts:
+  - Central Area (Raffles Place, Marina, Tanjong Pagar, etc.)
+  - East (Bedok, Katong, Geylang, Changi, Tampines, Pasir Ris)
+  - West (Jurong, Clementi, Bukit Panjang)
+  - North (Woodlands, Yishun, Sembawang, Seletar)
+  - Central regions (Orchard, Novena, Bishan, Ang Mo Kio, etc.)
+- Real-time auto-fill: District updates as user types postal code or address
+- Fallback to manual entry if postal code not recognized
+- Utility functions: `mapPostalCodeToDistrict()`, `extractPostalCode()`, `autoPopulateDistrict()`
+
 ### Search & Filtering
 - Real-time search across owner names, emails, and phone numbers
 - Debounced search input (300ms) to optimize API calls
@@ -213,7 +228,7 @@ Defined as const enum for type safety:
   - Pipeline stages (New Lead, Contacted, Proposal Sent, etc.)
   - Lead sources (Referral, Cold Call, Website, Social Media, Advertisement, Walk-in)
   - Tags (custom user-created tags with color indicators)
-  - Districts (dynamically populated from owner records)
+  - Districts (dynamically populated from owner records, auto-mapped from postal codes)
 - Senior Living Candidate boolean filter for specialized targeting
 - Filter state synchronized with frontend, applied on backend
 - Tag filtering uses JOIN query with ownerTags junction table
