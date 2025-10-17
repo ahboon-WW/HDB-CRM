@@ -92,9 +92,10 @@ Preferred communication style: Simple, everyday language.
 - `owners` - HDB flat owner contacts
   - Belongs to userId (foreign key with cascade delete)
   - Contact fields: name, email, phone
-  - Property fields: flatType, address, blockNumber, interests
+  - Property fields: propertyAddress, district
   - Pipeline stage tracking with enum-like varchar
   - Lead source tracking
+  - Senior living candidate boolean flag
   - Timestamps: createdAt, updatedAt
 
 - `tasks` - Follow-up tasks linked to owners
@@ -212,9 +213,12 @@ Defined as const enum for type safety:
   - Pipeline stages (New Lead, Contacted, Proposal Sent, etc.)
   - Lead sources (Referral, Cold Call, Website, Social Media, Advertisement, Walk-in)
   - Tags (custom user-created tags with color indicators)
+  - Districts (dynamically populated from owner records)
 - Senior Living Candidate boolean filter for specialized targeting
 - Filter state synchronized with frontend, applied on backend
 - Tag filtering uses JOIN query with ownerTags junction table
+- District filtering uses indexed lookup for efficient queries
+- Unique districts endpoint (/api/owners/districts/unique) provides available district options
 - Results count display with active filter badges
 - Clear all filters button to reset view
 
