@@ -10,7 +10,7 @@ import { OwnerFormDialog } from "@/components/owner-form-dialog";
 import { SearchFilters } from "@/components/search-filters";
 import { TagManagementDialog } from "@/components/tag-management-dialog";
 import { type Owner, type Task, PipelineStage } from "@shared/schema";
-import { Plus, TrendingUp, Users, Clock, Trophy, LogOut, User as UserIcon, BarChart3, Tags as TagsIcon, Calendar as CalendarIcon } from "lucide-react";
+import { Plus, TrendingUp, Users, Clock, Trophy, LogOut, User as UserIcon, BarChart3, Tags as TagsIcon, Calendar as CalendarIcon, UserCheck } from "lucide-react";
 import { Link } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import {
@@ -138,6 +138,13 @@ export default function Dashboard() {
                 <Button variant="outline" data-testid="button-analytics">
                   <BarChart3 className="h-4 w-4 mr-2" />
                   Analytics
+                </Button>
+              </Link>
+              
+              <Link href="/referrals">
+                <Button variant="outline" data-testid="button-referrals">
+                  <UserCheck className="h-4 w-4 mr-2" />
+                  Referrals
                 </Button>
               </Link>
               
