@@ -57,10 +57,14 @@ export function OwnerFormDialog({ open, onOpenChange, owner, mode }: OwnerFormDi
       postalCode: owner?.postalCode || "",
       district: owner?.district || "",
       leadSource: owner?.leadSource || "",
+      referrerName: owner?.referrerName || "",
       pipelineStage: owner?.pipelineStage || PipelineStage.NEW_LEAD,
       isSeniorLivingCandidate: owner?.isSeniorLivingCandidate || false,
     },
   });
+
+  // Watch lead source to conditionally show referrer name field
+  const leadSource = form.watch("leadSource");
 
   // Auto-populate district when postal code changes
   const handlePostalCodeChange = (postalCode: string) => {
@@ -187,18 +191,51 @@ export function OwnerFormDialog({ open, onOpenChange, owner, mode }: OwnerFormDi
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Lead Source</FormLabel>
-                    <FormControl>
-                      <Input 
-                        placeholder="Referral, Website, etc." 
-                        data-testid="input-owner-source"
-                        {...field} 
-                      />
-                    </FormControl>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-lead-source">
+                          <SelectValue placeholder="Select lead source" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="Referral">Referral</SelectItem>
+                        <SelectItem value="Cold Call">Cold Call</SelectItem>
+                        <SelectItem value="Website">Website</SelectItem>
+                        <SelectItem value="Social Media">Social Media</SelectItem>
+                        <SelectItem value="Advertisement">Advertisement</SelectItem>
+                        <SelectItem value="Walk-in">Walk-in</SelectItem>
+                        <SelectItem value="Other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             </div>
+
+            {leadSource === "Referral" && (
+              <FormField
+                control={form.control}
+                name="referrerName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Referrer Name *</FormLabel>
+                    <FormControl>
+                      <Input 
+                        placeholder="Who referred this lead?" 
+                        data-testid="input-referrer-name"
+                        {...field}
+                        value={field.value || ""}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      Name of the person who referred this lead
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
 
             <FormField
               control={form.control}
