@@ -94,7 +94,8 @@ Preferred communication style: Simple, everyday language.
   - Contact fields: name, email, phone
   - Property fields: propertyAddress, postalCode (6-digit Singapore postal code), district (auto-populated from postal code)
   - Pipeline stage tracking with enum-like varchar
-  - Lead source tracking
+  - Lead source tracking with predefined options (Referral, Cold Call, Website, Social Media, Advertisement, Walk-in, Other)
+  - Referrer name tracking (required when lead source is "Referral")
   - Senior living candidate boolean flag
   - Timestamps: createdAt, updatedAt
 
@@ -270,3 +271,21 @@ Defined as const enum for type safety:
 - Tag analytics tracking (owner count per tag)
 - Tags displayed as colored badges on owner cards
 - Database tables: tags, ownerTags (junction table)
+
+### Referral Tracking & Analytics
+- Predefined lead source options in owner form (Referral, Cold Call, Website, etc.)
+- Conditional referrer name input when "Referral" is selected as lead source
+- Referrer name field required when lead source is "Referral"
+- Referral analytics page displaying:
+  - Summary metrics: Total referrals, successful referrals, average success rate
+  - Referrer performance table with columns:
+    - Referrer name
+    - Total leads referred
+    - Won leads (successful conversions)
+    - Success rate percentage
+    - Most recent referral date
+  - Referrers sorted by total leads (top performers first)
+  - Visual badges for metrics with color coding based on performance
+  - Empty state for when no referrals exist
+- Route: `/referrals`
+- Accessible via "Referrals" button in dashboard header navigation
